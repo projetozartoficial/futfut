@@ -181,6 +181,8 @@ tr.cut td{border-bottom:2px solid var(--ac)}
 .warnc{border-color:#7a5a1f;background:linear-gradient(180deg,#2a2412,#1a1a10);font-size:15px}.lnk{background:none;border:0;padding:0;color:var(--ac);text-decoration:underline;font-weight:700}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#0b1440;border:1px solid var(--ac);color:var(--tx);padding:10px 16px;border-radius:12px;z-index:60;box-shadow:var(--sh);max-width:90vw;animation:enter .25s}
 .crests button small.nota{font-size:14px}
+.sw{width:40px;height:40px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px #ffffff40}.sw.sel{border-color:var(--ac)}
+.avt{display:inline-block;vertical-align:middle;border-radius:50%}
 @media(max-width:560px){.score .n{font-size:46px}.kv{font-size:14px}}
 
 /* ===== Grupo Zart ===== */
@@ -346,6 +348,7 @@ function renderHome(){
  <section class="modes">
   <button class="mode" data-act="goLeilao"><span class="mi">${NOTE}</span><b>Leilão</b><span>Cada técnico tem dinheiro pra gastar e os jogadores vão a leilão um por um. Monte o elenco contra bots e dispute o campeonato.</span><i class="go">Jogar →</i></button>
   <button class="mode" data-act="goCarreira"><span class="mi">${TROPHY}</span><b>Modo Carreira Técnico</b><span>Escolha uma liga e um clube e comande por até 10 temporadas: liga, copa, Champions ou Libertadores, Mundial, mercado com negociações e finanças.</span><i class="go">${cHasSave()?'Continuar carreira →':'Jogar →'}</i></button>
+  <button class="mode" data-act="goEstrelato"><span class="mi"><svg viewBox="0 0 64 64" width="96" height="96" aria-hidden="true"><defs><linearGradient id="stg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e6ff"/><stop offset="1" stop-color="#9aa6ff"/></linearGradient></defs><path d="M32 4l8 17 18 2-13 12 4 18-17-9-17 9 4-18L6 23l18-2z" fill="url(#stg)" stroke="#191970" stroke-width="2"/><circle cx="32" cy="32" r="8" fill="#191970"/><path d="M28 32l3 3 6-6" stroke="#e3e6ff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg></span><b>Rumo ao Estrelato</b><span>Crie um jogador, passe na peneira e faça carreira em clubes e na seleção até se aposentar: Copa do Mundo, Copa América, Euro e Bola de Ouro.</span><i class="go">${typeof sHasSave==='function'&&sHasSave()?'Continuar carreira →':'Jogar →'}</i></button>
  </section>
  </main>${FOOT}`;
 }
@@ -877,6 +880,8 @@ function poi(l){const L=Math.exp(-l);let k=0,p=1;do{k++;p*=Math.random()}while(p
 const CL=i=>C.clubs[i], PL=i=>C.P[i];
 const sq=ci=>C.P.filter(p=>p.c===ci);
 const me=()=>CL(C.me);
+const STAR=()=>C&&C.mode==='star';
+const isUser=ci=>!STAR()&&ci===C.me;
 const flag=k=>(CTRY[k]||['',''])[1];
 const lgOf=c=>c.lg||'LIB';
 const typesOf=p=>[...new Set(p.ps.map(x=>TYP[x]))];
@@ -953,9 +958,10 @@ function cStr(ci,oi){
  return r;
 }
 const cLam=(a,b)=>(1.3/90)*Math.pow((a.atk/b.def)/R0[11],1.3)*Math.exp((a.avg-b.avg)*.09);
-function cScorer(ci){const sl=lineupC(ci).filter(s=>s.p&&s.g!=='G');const w=sl.map(s=>({D:.4,M:1.5,A:4}[s.g])*s.eff/70);let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<sl.length;i++){r-=w[i];if(r<0)return sl[i].p}return sl[0]?sl[0].p:null}
+function cAssist(ci,sc){const sl=lineupC(ci).filter(s=>s.p&&s.p!==sc);const w=sl.map(s=>({G:.03,D:.5,M:1.6,A:1.1}[s.g])*(s.p.star&&C.st&&C.st.fortes.includes('pas')?1.6:1));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<sl.length;i++){r-=w[i];if(r<0)return sl[i].p}return null}
+function cScorer(ci){const sl=lineupC(ci).filter(s=>s.p&&s.g!=='G');const w=sl.map(s=>({D:.4,M:1.5,A:4}[s.g])*s.eff/70*(s.p.star&&C.st?(C.st.fortes.includes('fin')?1.45:1)*(C.st.fortes.includes('dri')||C.st.fortes.includes('vel')?1.12:1):1));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<sl.length;i++){r-=w[i];if(r<0)return sl[i].p}return sl[0]?sl[0].p:null}
 function botTacC(ci,m,home){
- if(ci===C.me)return;const c=CL(ci),gf=home?m.gh:m.ga,ga=home?m.ga:m.gh;
+ if(isUser(ci)||!CL(ci))return;const c=CL(ci),gf=home?m.gh:m.ga,ga=home?m.ga:m.gh;
  if(m.min===0)c.tac={post:pick(['equ','equ','ofe','def']),est:pick(['equ','posse','pressao','contra'])};
  else if(m.min>=65&&gf+(home?m.ah:m.aa)<ga+(home?m.aa:m.ah))c.tac.post='ofe';else if(m.min>=75&&gf+(home?m.ah:m.aa)>ga+(home?m.aa:m.ah))c.tac.post='def';
 }
@@ -971,8 +977,8 @@ function newM(h,a,ko,ah,aa){return{h,a,gh:0,ga:0,min:0,ev:[],ko:!!ko,ah:ah||0,aa
 function mStep(m){
  m.min++;botTacC(m.h,m,true);botTacC(m.a,m,false);
  const sh=cStr(m.h,m.a),sa=cStr(m.a,m.h);const lh=cLam(sh,sa)*1.1,la=cLam(sa,sh)*.92;
- if(Math.random()<lh){const p=cScorer(m.h);m.gh++;m.ev.push({min:m.min,side:'h',pid:p?p.i:null})}
- if(Math.random()<la){const p=cScorer(m.a);m.ga++;m.ev.push({min:m.min,side:'a',pid:p?p.i:null})}
+ if(Math.random()<lh){const p=cScorer(m.h);m.gh++;const a=Math.random()<.72?cAssist(m.h,p):null;m.ev.push({min:m.min,side:'h',pid:p?p.i:null,ast:a?a.i:null})}
+ if(Math.random()<la){const p=cScorer(m.a);m.ga++;const a=Math.random()<.72?cAssist(m.a,p):null;m.ev.push({min:m.min,side:'a',pid:p?p.i:null,ast:a?a.i:null})}
 }
 function mOver(m){
  if(m.min<90)return false;const th=m.gh+m.ah,ta=m.ga+m.aa;
@@ -983,7 +989,7 @@ function mOver(m){
 function quickSim(m){
  botTacC(m.h,m,true);botTacC(m.a,m,false);
  const sh=cStr(m.h,m.a),sa=cStr(m.a,m.h);const lh=cLam(sh,sa)*1.1*90,la=cLam(sa,sh)*.92*90;
- const add=(side,ci,n,a,b)=>{for(let k=0;k<n;k++){const p=cScorer(ci);m.ev.push({min:ri(a,b),side,pid:p?p.i:null})}};
+ const add=(side,ci,n,a,b)=>{for(let k=0;k<n;k++){const p=cScorer(ci);const as=Math.random()<.72?cAssist(ci,p):null;m.ev.push({min:ri(a,b),side,pid:p?p.i:null,ast:as?as.i:null})}};
  const gh=poi(lh),ga=poi(la);m.gh=gh;m.ga=ga;add('h',m.h,gh,1,90);add('a',m.a,ga,1,90);m.min=90;
  if(m.ko&&m.gh+m.ah===m.ga+m.aa){m.et=true;const eh=poi(lh/3),ea=poi(la/3);m.gh+=eh;m.ga+=ea;add('h',m.h,eh,91,120);add('a',m.a,ea,91,120);m.min=120;if(m.gh+m.ah===m.ga+m.aa)m.pens=cPens(m)}
  m.ev.sort((x,y)=>x.min-y.min);return m;
@@ -1010,7 +1016,7 @@ function mkCup(key){
   else{const f=Math.random()<.5;ties.push({a:f?x:y,b:f?y:x,legs:1,m:[],w:null})}}
  return{t:'K',key:key+'c',name:LG[key].cup,teams,stages:[{nm:stageName(size),ties}],cur:0,champ:null,nSt:Math.log2(size)};
 }
-function nextStageFrom(st,legs,nm){const w=st.ties.map(t=>t.w);const ties=[];for(let i=0;i<w.length;i+=2){const x=w[i],y=w[i+1];const f=Math.random()<.5;ties.push({a:f?x:y,b:f?y:x,legs,m:[],w:null})}return{nm:nm||stageName(w.length),ties}}
+function nextStageFrom(st,legs,nm){const w=st.ties.map(t=>t.w??t.a??t.b);const ties=[];for(let i=0;i<w.length;i+=2){const x=w[i],y=w[i+1];const f=Math.random()<.5;ties.push({a:f?x:y,b:f?y:x,legs,m:[],w:null})}return{nm:nm||stageName(w.length),ties}}
 
 // Champions: sorteio com restrições
 function uclDraw(teams,holder){
@@ -1094,7 +1100,8 @@ function seasonStart(first){
  C.uclT=ucl;C.libT=lib;calcPrestige();
  C.comps={L,CU,UCL:mkUCL(ucl,C.holder.ucl),LIB:mkLIB(lib),MUN:null};
  C.cal=buildCal();C.day=0;C.half=1;C.myRes=[];C.offers=[];C.negs={};C.win=null;PEND=null;
- C.P.forEach(p=>{p.gl=0;p.ga=0;p.ap=0;p.d=0});
+ C.P.forEach(p=>{p.gl=0;p.ga=0;p.ap=0;p.d=0;p.as=0});
+ if(STAR())starSeasonStart();
  C.fin={rev:0,wag:0,pri:0,tin:0,tout:0,start:me().money};
  setObjective();
 }
@@ -1117,7 +1124,7 @@ function cNew(coach,ci,startMoney){
  pushNews(`📋 ${esc(coach)} é o novo técnico do ${esc(me().club)}.`);
 }
 function pushNews(t){C.news.unshift({s:C.season,d:C.day,t});if(C.news.length>120)C.news.length=120}
-function cSave(){if(PEND||!zCanSave())return;try{localStorage.setItem(SAVE_KEY,JSON.stringify(C))}catch(e){}}
+function cSave(){if(PEND||!zCanSave())return;try{localStorage.setItem(STAR()?STAR_KEY:SAVE_KEY,JSON.stringify(C))}catch(e){}}
 function cLoad(){try{const s=localStorage.getItem(SAVE_KEY);if(!s)return null;const c=JSON.parse(s);return c&&c.ver===1?c:null}catch(e){return null}}
 function cHasSave(){try{return!!localStorage.getItem(SAVE_KEY)}catch(e){return false}}
 function cDel(){try{localStorage.removeItem(SAVE_KEY)}catch(e){}}
@@ -1141,7 +1148,7 @@ function uclStage(U,st){
  U.cur=idx;return U.stages[idx];
 }
 function tieFx(t,leg,comp){
- if(t.b==null||t.w!=null&&leg!==2)return null;
+ if(t.a==null||!CL(t.a)||t.b==null||!CL(t.b)||t.w!=null&&leg!==2)return null;
  if(t.legs===1)return{comp,tie:t,h:t.a,a:t.b,ko:true,ah:0,aa:0};
  if(leg===1)return{comp,tie:t,h:t.a,a:t.b,ko:false,ah:0,aa:0};
  const m1=t.m[0];if(!m1)return null;return{comp,tie:t,h:t.b,a:t.a,ko:true,ah:m1.ga,aa:m1.gh};
@@ -1174,6 +1181,7 @@ function evTitle(ev){
  if(ev.k==='ucl'){const nm={lg:'Fase de liga',po:'Playoff',r16:'Oitavas',qf:'Quartas',sf:'Semifinal',fin:'Final'}[ev.st];return `Champions · ${nm}${ev.st==='lg'?` · ${ev.md+1}ª rodada`:ev.st==='fin'?'':` · ${ev.leg===1?'ida':'volta'}`}`}
  if(ev.k==='lib'){const nm={pre:'Fase preliminar',grp:'Fase de grupos',r16:'Oitavas',qf:'Quartas',sf:'Semifinal',fin:'Final'}[ev.st];return `Libertadores · ${nm}${ev.st==='grp'?` · ${ev.md+1}ª rodada`:ev.st==='fin'?'':` · ${ev.leg===1?'ida':'volta'}`}`}
  if(ev.k==='mun')return 'Mundial de Clubes · Final';
+ if(ev.k==='nt')return NTN[ev.t];
  if(ev.k==='end')return 'Fim da temporada';return'';
 }
 function compName(c){return c.t==='L'?c.name:c.t==='K'?c.name:c.name}
@@ -1181,9 +1189,10 @@ function compName(c){return c.t==='L'?c.name:c.t==='K'?c.name:c.name}
 /* ---------- aplicar resultado ---------- */
 function applyRes(f,m){
  const comp=f.comp;
+ if(STAR()&&(m.h===C.me||m.a===C.me))starMatch(f,m);
  // estatísticas
  [m.h,m.a].forEach(ci=>xiOf(ci).forEach(id=>{if(id!=null)PL(id).ap++}));
- m.ev.forEach(e=>{if(e.pid==null)return;const p=PL(e.pid);p.ga++;if(comp.t==='L')p.gl++});
+ m.ev.forEach(e=>{if(e.ast!=null)PL(e.ast).as=(PL(e.ast).as||0)+1;if(e.pid==null)return;const p=PL(e.pid);p.ga++;if(comp.t==='L')p.gl++});
  if(comp.t==='L'){applyTab(comp.tab,m);(comp._day=comp._day||[]).push(m)}
  else if(comp.t==='U'&&!f.tie){applyTab(comp.tab,m);prizeUCL(m)}
  else if(comp.t==='B'&&f.grp){applyTab(f.grp.tab,m);prizeLIB(m)}
@@ -1225,7 +1234,7 @@ function addTroph(n){C.troph.push({s:C.season,n});pushNews(`🥇 Você conquisto
 function curEv(){return C.cal[C.day]}
 function myFx(F){return F.find(f=>f.h===C.me||f.a===C.me)}
 let PEND=null; // {ev,F} dia preparado
-function prepDay(){if(PEND&&PEND.day===C.day&&PEND.s===C.season)return PEND;const ev=curEv();PEND={day:C.day,s:C.season,ev,F:(ev.k==='win'||ev.k==='end')?[]:dayFixtures(ev),done:new Set()};return PEND}
+function prepDay(){if(PEND&&PEND.day===C.day&&PEND.s===C.season)return PEND;const ev=curEv();PEND={day:C.day,s:C.season,ev,F:(ev.k==='win'||ev.k==='end'||ev.k==='nt')?[]:dayFixtures(ev),done:new Set()};return PEND}
 function simOthers(skipMine){
  const D=prepDay();D.F.forEach((f,i)=>{if(D.done.has(i))return;if(skipMine&&(f.h===C.me||f.a===C.me))return;const m=quickSim(newM(f.h,f.a,f.ko,f.ah,f.aa));applyRes(f,m);D.done.add(i)});
 }
@@ -1235,6 +1244,7 @@ function advance(){ // sem jogo do usuário / simular
  const ev=curEv();
  if(ev.k==='win'){openWindow(ev.n);return cRender('mkt')}
  if(ev.k==='end'){return seasonEnd()}
+ if(ev.k==='nt'){return starNT(ev)}
  finishDay();goHome();
 }
 function simToMine(){
@@ -1244,14 +1254,14 @@ function simToMine(){
 
 // pula sozinho as datas em que o seu time não joga
 function skipIdle(){
- let g=0;while(g++<120){if(C.win&&C.win.open)break;const ev=curEv();if(!ev||ev.k==='win'||ev.k==='end')break;const D=prepDay();if(myFx(D.F))break;finishDay()}
+ let g=0;while(g++<120){if(C.win&&C.win.open)break;const ev=curEv();if(!ev||ev.k==='win'||ev.k==='end'||ev.k==='nt')break;const D=prepDay();if(myFx(D.F))break;finishDay()}
 }
 /* ---------- janelas de transferência ---------- */
 function openWindow(n){
  C.win={n,moves:0,target:ri(15,30),open:true,log:[]};C.winIdx++;if(n===2)C.half=2;C.negs={};
  calcPower();calcPrestige();
  botMarket(Math.floor(C.win.target/2));
- genOffers(ri(1,3));
+ if(!STAR())genOffers(ri(1,3));else starWindow(n);
  C.day++;PEND=null;cSave();
 }
 function closeWindow(){
@@ -1282,7 +1292,7 @@ function botFee(p){if(p.c<0)return 0;let f=p.v*(isKey(p)?1.3:inXI(p)?1.12:.95)*r
 function findTarget(c,need){
  let best=null,bs=-1e9;
  for(const p of C.P){
-  if(p.c===c.i||p.c===C.me||p.ln||p.pre!=null||p.lk>C.winIdx)continue;
+  if(p.c===c.i||isUser(p.c)||p.star||p.ln||p.pre!=null||p.lk>C.winIdx)continue;
   if(!p.ps.some(x=>TYP[x]===need.t))continue;
   if(p.o<need.cur+2||p.o>c.pw+5)continue;
   if(!sellerWilling(p,c)||!playerWilling(p,c))continue;
@@ -1292,7 +1302,7 @@ function findTarget(c,need){
  return best;
 }
 function botMarket(maxMoves){
- const cap=new Map();let moves=0;const bots=C.clubs.filter(c=>c.i!==C.me);
+ const cap=new Map();let moves=0;const bots=C.clubs.filter(c=>!isUser(c.i));
  bots.forEach(c=>{c.cap=Math.max(3,1.8*Math.max(...sq(c.i).map(p=>p.v)))});
  bots.forEach(c=>cap.set(c.i,ri(2,3)));
  for(let pass=0;pass<4&&moves<maxMoves;pass++){
@@ -1345,7 +1355,7 @@ function bestBuyerFor(p,needBased){return buyersFor(p,needBased)[0]||null}
 function faPass(){
  calcPower();calcPrestige();
  const fa=C.P.filter(p=>p.c<0&&!p.b).sort((a,b)=>b.o-a.o);
- shuffle(C.clubs.filter(c=>c.i!==C.me)).forEach(c=>{
+ shuffle(C.clubs.filter(c=>!isUser(c.i))).forEach(c=>{
   let k=0;const pl=sq(c.i);
   Object.keys(TMIN).forEach(t=>{if(k>=4)return;const mine=pl.filter(p=>typesOf(p).includes(t));const real=mine.filter(p=>!p.b);
    if(real.length>=TMIN[t]+1)return;
@@ -1368,28 +1378,30 @@ function seasonEnd(){
  const br=sortTab(X.L.BRA.tab).map(r=>r.id);let nl=br.slice(0,7);const cc=X.CU.BRA.champ;nl.push(cc!=null&&!nl.includes(cc)?cc:br[7]);C.nextLIB=nl;
  C.holder={ucl:X.UCL.champ,lib:X.LIB.champ};
  // evolução de overall
- C.P.forEach(p=>{if(p.c<0&&p.b)return;if(p.o0==null)p.o0=p.o;let b=0;if(p.ap>=25)b+=.6;else if(p.ap>=12)b+=.15;else if(p.ap<5)b-=.8;else b-=.2;
+ C.P.forEach(p=>{if(p.c<0&&p.b||p.star)return;if(p.o0==null)p.o0=p.o;let b=0;if(p.ap>=25)b+=.6;else if(p.ap>=12)b+=.15;else if(p.ap<5)b-=.8;else b-=.2;
   if(p.o>=92)b-=1;else if(p.o>=88)b-=.4;if(p.o<76)b+=.5;b-=.25*(p.o-p.o0);
-  let d=Math.round(b+rnd(-1.8,1.8));d=clamp(d,-3,3);const o1=p.o;p.o=clamp(p.o+d,60,99);p.d=p.o-o1;if(p.c===C.me&&p.d)rep.evo.push({n:p.n,o:p.o,d:p.d});revalue(p)});
+  let d=Math.round(b+rnd(-1.8,1.8));d=clamp(d,-3,3);const o1=p.o;p.o=clamp(p.o+d,60,99);p.d=p.o-o1;if(isUser(p.c)&&p.d)rep.evo.push({n:p.n,o:p.o,d:p.d});revalue(p)});
  C.clubs.forEach(x=>x.ver++);
  // contratos
  C.P.forEach(p=>{if(p.c<0)return;p.ct--;});
  // pré-contratos executados
  C.P.forEach(p=>{if(p.pre!=null&&p.ct<=0){const t=p.pre;const from=p.c;p.pre=null;const pc=p.preT||{w:p.w,y:3};doTransfer(p,t,0,pc.w,pc.y,'(pré-contrato)');if(from===C.me)rep.left.push(p.n+' (pré-contrato)')}});
- C.P.forEach(p=>{if(p.c<0||p.ct>0||p.ln)return;
-  if(p.c===C.me){rep.left.push(p.n);pushNews(`👋 ${esc(p.n)} saiu do ${esc(me().club)} no fim do contrato.`);p.lp=me().pr;p.c=-1;p.ct=0;me().ver++;return}
+ C.P.forEach(p=>{if(p.c<0||p.ct>0||p.ln||p.star)return;
+  if(isUser(p.c)){rep.left.push(p.n);pushNews(`👋 ${esc(p.n)} saiu do ${esc(me().club)} no fim do contrato.`);p.lp=me().pr;p.c=-1;p.ct=0;me().ver++;return}
   const c=CL(p.c),rank=sq(p.c).sort((a,b)=>b.o-a.o).findIndex(x=>x.i===p.i);
   if(!p.b&&(rank<18&&Math.random()<.95||rank<25&&Math.random()<.6)){p.ct=ri(2,4);p.w=r2(Math.max(p.w,baseWage(p.o,p.c)))}else{p.lp=c.pr;c.ver++;p.c=-1;p.ct=0;if(p.b)p.dead=1}});
  C.P.forEach(p=>{if(p.c<0){p.fs=(p.fs||0)+1;if(p.fs>=3||(p.fs>=2&&p.o<80))p.dead=1}else p.fs=0});
  C.P=C.P.filter(p=>!p.dead);reindex();
  sq(C.me).filter(p=>p.ln).forEach(p=>rep.loans.push(p.i));
- C.lastRep=rep;C.hist.push({s:C.season,club:c.club,pos,n:tab.length,ok:rep.ok,troph:C.troph.filter(t=>t.s===C.season).map(t=>t.n)});
- C.careerFin.push({s:C.season,...rep.fin});
+ if(STAR())starSeasonEnd(rep);
+ C.lastRep=rep;if(!STAR())C.hist.push({s:C.season,club:c.club,pos,n:tab.length,ok:rep.ok,troph:C.troph.filter(t=>t.s===C.season).map(t=>t.n)});
+ if(!STAR())C.careerFin.push({s:C.season,...rep.fin});
  C.phase='end';cSave();cRender('end');
 }
 function reindex(){
  const map=new Map();C.P.forEach((p,i)=>{map.set(p.i,i)});C.P.forEach((p,i)=>p.i=i);
  C.clubs.forEach(c=>{if(c.man)c.man=c.man.map(id=>map.has(id)?map.get(id):null);c.ver++});XC.clear();
+ if(C.st){C.st.pid=map.get(C.st.pid);Object.values(C.st.ntRes||{}).forEach(r=>Object.keys(r.sq).forEach(k=>r.sq[k]=r.sq[k].filter(id=>map.has(id)).map(id=>map.get(id))))}
  if(C.offers)C.offers=C.offers.filter(o=>map.has(o.pid)).map(o=>({...o,pid:map.get(o.pid)}));
 }
 function resolveLoans(choices){
@@ -1399,10 +1411,10 @@ function resolveLoans(choices){
   me().ver++});
 }
 function nextSeason(choices){
- resolveLoans(choices||{});
- if(C.season>=NSEAS){C.phase='over';cSave();return cRender('over')}
+ if(!STAR())resolveLoans(choices||{});
+ if(!STAR()&&C.season>=NSEAS){C.phase='over';cSave();return cRender('over')}
  C.season++;C.phase=null;faPass();C.clubs.forEach(c=>fillSquad(c.i));
- seasonStart(false);pushNews(`📅 Começa a temporada ${C.season}/${NSEAS}.`);goHome();
+ seasonStart(false);pushNews(STAR()?`📅 Começa a temporada ${C.season}.`:`📅 Começa a temporada ${C.season}/${NSEAS}.`);goHome();
 }
 
 /* ======================= TELAS ======================= */
@@ -1414,6 +1426,7 @@ function cHead(){
 function cNav(){const t=[['home','🏠','Início'],['squad','👕','Elenco'],['tab','📊','Tabelas'],['mkt','💱','Mercado'],['club','🏛️','Clube']];
  return `<nav class="cnav" aria-label="Seções da carreira">${t.map(([k,i,l])=>`<button class="${CT===k?'sel':''}" ${CT===k?'aria-current="page"':''} data-act="cTab" data-v="${k}"><span aria-hidden="true">${i}</span>${l}${k==='mkt'&&C.win?'<i class="dotn"></i>':''}</button>`).join('')}</nav>`}
 function cRender(tab){
+ if(C&&STAR())return sRender(tab);
  if(tab)CT=tab;
  if(!C)return renderHome();
  if(CT==='end')return renderSeasonEnd();if(CT==='over')return renderOver();
@@ -1810,6 +1823,1062 @@ document.addEventListener('change',e=>{
  if(id==='mpos')CSUB.f.pos=e.target.value;else if(id==='mlg')CSUB.f.lg=e.target.value;else if(id==='mmax')CSUB.f.max=+e.target.value;else if(id==='mfree')CSUB.f.free=e.target.checked;else return;
  cRender();
 });
+
+/* ======================================================================
+   RUMO AO ESTRELATO — carreira de jogador
+   ====================================================================== */
+const NT_RAW=`# ARG|Argentina
+Emiliano Martínez:GOL:90:Emiliano Martínez@Chelsea
+Juan Musso:GOL:83:Juan Musso@Atlético de Madrid
+Gerónimo Rulli:GOL:87:Gerónimo Rulli@Manchester City
+Leonardo Balerdi:ZAG:86:Leonardo Balerdi@Olympique de Marseille
+Nicolás Tagliafico:LE:84:Nicolás Tagliafico@Lyon
+Gonzalo Montiel:LD:88:Gonzalo Montiel@River Plate
+Lisandro Martínez:ZAG/VOL:88:Lisandro Martínez@Manchester United
+Cristian Romero:ZAG:88:Cristian Romero@Atlético de Madrid
+Nicolás Otamendi:ZAG:89:Nicolás Otamendi@River Plate
+Facundo Medina:ZAG/LE:85:Facundo Medina@Olympique de Marseille
+Nahuel Molina:LD:85:Nahuel Molina@Atlético de Madrid
+Rodrigo De Paul:MC:88:
+Alexis Mac Allister:MC/VOL/MEI:91:Alexis Mac Allister@Liverpool
+Enzo Fernández:MC/VOL/MEI:91:Enzo Fernández@Manchester City
+Leandro Paredes:VOL/MC:89:Leandro Paredes@Boca Juniors
+Exequiel Palacios:MC:86:Exequiel Palacios@Ipswich Town
+Giovani Lo Celso:MEI/MC:86:Giovani Lo Celso@Betis
+Valentín Barco:LE/MC:83:Valentín Barco@Strasbourg
+Lionel Messi:PD/MEI:93:
+Julián Álvarez:CA/MEI:91:Julián Alvarez@Atlético de Madrid
+Nico González:PE:86:Nico González@Juventus
+Thiago Almada:MEI/PE:90:Thiago Almada@River Plate
+Giuliano Simeone:PD:85:Giuliano Simeone@Atlético de Madrid
+Lautaro Martínez:CA:92:Lautaro Martínez@Inter de Milão
+José Manuel López:CA:90:José Manuel López@Palmeiras
+Nico Paz:MEI:93:Nico Paz@Como
+# BOL|Bolívia
+Alejandro Torres:GOL:74:
+Guillermo Viscarra:GOL:76:
+Rodrigo Banegas:GOL:81:Rodrigo Banegas@The Strongest
+Luis Haquín:ZAG:77:
+Efraín Morales:ZAG:76:
+Sebastián Álvarez:ZAG:74:
+Marcelo Torrez:ZAG:73:
+Luis Barbosa:ZAG:73:
+Marcelo Suárez:ZAG:74:
+José Sagredo:LE/ZAG:80:Jesús Sagredo@Bolívar
+Diego Medina:LD:76:
+Yomar Rocha:LE:74:
+Roberto Fernández:LE:76:
+Luis Paz:ZAG:79:Luis Paz@Bolívar
+Héctor Cuéllar:VOL:75:
+Ervin Vaca:VOL:79:Ervin Vaca@Bolívar
+Robson Matheus:MEI/MC:82:Robson Matheus@Bolívar
+Adalid Terrazas:MC:74:
+Ramiro Vaca:MEI:77:
+Miguel Terceros:MEI/PE:78:
+Gabriel Villamíl:MC/MEI:84:Gabriel Villamíl@LDU Quito
+Daniel Camacho:MC:73:
+Carlos Sejas:MC:77:Carlos Sejas@Bolívar
+Jeyson Chura:PE:74:
+Boris Céspedes:MC:76:
+Lucas Chávez:MEI:81:Lucas Chávez@Bolívar
+José Martínez:CA:73:
+Enzo Monteiro:CA:74:
+Carmelo Algarañaz:CA:75:
+César Menacho:CA:74:
+# BRA|Brasil
+Alisson:GOL:91:Alisson@Liverpool
+Ederson:GOL:89:
+Weverton:GOL:87:Weverton@Grêmio
+Alex Sandro:LE/ZAG/PE:85:Alex Sandro@Flamengo
+Bremer:ZAG:89:Bremer@Juventus
+Danilo:ZAG:85:Danilo@Flamengo
+Douglas Santos:LE:85:
+Gabriel Magalhães:ZAG:91:Gabriel@Arsenal
+Ibañez:ZAG/LD:85:
+Léo Pereira:ZAG:89:Léo Pereira@Flamengo
+Marquinhos:ZAG:90:Marquinhos@PSG
+Wesley:LD:86:Wesley@Roma
+Bruno Guimarães:MC/VOL:90:Bruno Guimarães@Arsenal
+Casemiro:VOL:87:Casemiro@Manchester United
+Danilo Santos:VOL:85:Danilo Santos@Botafogo
+Fabinho:VOL:85:
+Lucas Paquetá:MEI/MC/PE:89:Lucas Paquetá@Flamengo
+Endrick:CA:85:Endrick@Real Madrid
+Gabriel Martinelli:PE:87:Gabriel Martinelli@Arsenal
+Igor Thiago:CA:86:Igor Thiago@Brentford
+Luiz Henrique:PD:86:
+Matheus Cunha:CA:90:Matheus Cunha@Manchester United
+Neymar:MEI:88:Neymar@Santos
+Raphinha:CA/MEI/PE:93:Raphinha@Barcelona
+Rayan:PD:85:Rayan@Bournemouth
+Vinícius Júnior:PE/CA:94:Vinicius Junior@Real Madrid
+# EQU|Equador
+Hernán Galíndez:GOL:80:
+Moisés Ramírez:GOL:79:
+Gonzalo Valle:GOL:84:Gonzalo Valle@LDU Quito
+Willian Pacho:ZAG:93:Willian Pacho@PSG
+Piero Hincapié:ZAG/LE:86:Piero Hincapié@Arsenal
+Joel Ordóñez:ZAG:83:
+Jackson Porozo:ZAG:79:
+Félix Torres:ZAG:81:Félix Torres@Internacional
+Pervis Estupiñán:LE:85:Pervis Estupiñán@Milan
+Yaimar Medina:LD/ZAG:78:
+Ángelo Preciado:LD:80:
+Moisés Caicedo:VOL/MC:91:Moisés Caicedo@Chelsea
+Jordy Alcívar:VOL/MC:83:Jordy Alcívar@Independiente del Valle
+Denil Castillo:VOL:78:
+Alan Franco:MC/VOL/MEI:80:Alan Franco@Atlético-MG
+Kendry Páez:MEI:82:Kendry Páez@River Plate
+Nilson Angulo:PE:83:Nilson Angulo@Sunderland
+Alan Minda:PD:80:Alan Minda@Atlético-MG
+Gonzalo Plata:PD/PE/CA:86:Gonzalo Plata@Flamengo
+John Yeboah:PE/PD:85:John Yeboah@Venezia
+Enner Valencia:CA:83:Enner Valencia@Boca Juniors
+Jordy Caicedo:CA:78:
+Jeremy Arévalo:CA:82:Jeremy Arévalo@VfB Stuttgart
+Anthony Valencia:PE:78:
+Kevin Rodríguez:CA:79:
+# PAR|Paraguai
+Orlando Gill:GOL:81:Orlando Gill@Lille
+Roberto Junior Fernández:GOL:79:
+Gastón Olveira:GOL:78:
+Juan Cáceres:LD:79:
+Gustavo Velázquez:ZAG:81:Gustavo Velázquez@Cerro Porteño
+Gustavo Gómez:ZAG:89:Gustavo Gómez@Palmeiras
+Junior Alonso:ZAG/LE:83:Junior Alonso@Atlético-MG
+José Canale:LE:78:
+Omar Alderete:ZAG:84:Omar Alderete@Sunderland
+Alexandro Maidana:ZAG:77:
+Fabián Balbuena:ZAG:78:Fabián Balbuena@Grêmio
+Diego Gómez:MC:84:Diego Gómez@Brighton
+Maurício Magalhães:MEI:84:Maurício Magalhães@Palmeiras
+Damián Bobadilla:MC:81:Damián Bobadilla@São Paulo
+Braian Ojeda:VOL:80:
+Andrés Cubas:VOL:81:
+Matías Galarza:MC:84:Matías Galarza@River Plate
+Alejandro Gamarra:MC:77:
+Gustavo Caballero:PD:78:
+Ramón Sosa:PE/PD:84:Ramón Sosa@Palmeiras
+Alex Arce:CA:80:
+Isidro Pitta:CA:82:Isidro Pitta@Bragantino
+Gabriel Ávalos:CA:79:
+Miguel Almirón:PD/MEI:83:
+Julio Enciso:MEI/PE:86:Julio Enciso@Ipswich Town
+Antonio Sanabria:CA:79:Antonio Sanabria@Internacional
+# VEN|Venezuela
+Rafael Romo:GOL:77:
+Wuilker Faríñez:GOL:79:
+Alain Baroja:GOL:82:Alain Baroja@Always Ready
+Cristopher Varela:GOL:80:Cristopher Varela@Deportivo La Guaira
+Jon Aramburu:LD:84:Jon Aramburu@Real Sociedad
+Alexander González:LD/MC:80:Alexander González@Universidad Central de Venezuela
+Nahuel Ferraresi:ZAG:82:Nahuel Ferraresi@Botafogo
+Josua Mejías:ZAG:77:
+Jhon Chancellor:ZAG:77:
+Wilker Ángel:ZAG:76:
+Christian Makoun:ZAG:76:
+Carlos Vivas:LE:74:
+Miguel Navarro:LE:77:
+Ronald Hernández:LD:76:
+Carlos Faya:VOL:79:Carlos Faya@Deportivo La Guaira
+Yangel Herrera:MC:84:Yangel Herrera@Real Sociedad
+Tomás Rincón:VOL:77:
+Cristian Cásseres:MC:79:Cristian Cásseres@Toulouse
+Leonardo Flores:MC:76:
+Daniel Pereira:MC:78:
+Jorge Yriarte:MC:74:
+Eduard Bello:PE:76:Eduard Bello@Universidad Católica
+David Martínez:PD:79:
+Jefferson Savarino:MEI/PE/PD:85:Jefferson Savarino@Fluminense
+Telasco Segovia:MEI:79:
+Yeferson Soteldo:PE/PD/MEI:79:Yeferson Soteldo@Fluminense
+Bleiker Mendoza:PD:74:
+Jhon Murillo:PD:75:
+Matías Lacava:PE:75:
+Salomón Rondón:CA:80:
+Kevin Kelsy:CA:77:
+Josef Martínez:CA:78:
+# CHI|Chile
+Brayan Cortés:GOL:79:
+Lawrence Vigouroux:GOL:78:
+Vicente Reyes:GOL:76:
+Guillermo Maripán:ZAG:85:Guillermo Maripán@Internacional
+Paulo Díaz:ZAG:81:Paulo Díaz@River Plate
+Benjamín Kuscevic:ZAG:79:
+Matías Zaldivia:ZAG:77:
+Fabián Hormazábal:LD:77:
+Felipe Loyola:LD/MC:78:
+Gabriel Suazo:LE:85:Gabriel Suazo@Sevilla
+Marcelo Morales:LE:76:
+Thomas Galdames:ZAG:77:
+Rodrigo Echeverría:VOL:78:
+Erick Pulgar:VOL/MC:87:Erick Pulgar@Flamengo
+Marcelino Núñez:MC/MEI:84:Marcelino Núñez@Ipswich Town
+Williams Alarcón:MC:83:Williams Alarcón@Boca Juniors
+Esteban Pavez:VOL:83:Esteban Pavez@Alianza Lima
+Diego Valdés:MEI:79:
+Carlos Palacios:PE/MEI:83:Carlos Palacios@Boca Juniors
+Darío Osorio:PD:83:Darío Osorio@Crystal Palace
+Víctor Dávila:CA/PD:79:
+Luciano Cabral:MEI:78:
+Eduardo Vargas:CA:77:Eduardo Vargas@Atlético-MG
+Maximiliano Guerrero:PE:76:
+Gonzalo Tapia:CA:76:Gonzalo Tapia@Universidad Católica
+Lucas Cepeda:PD:84:Lucas Cepeda@Elche
+# COL|Colômbia
+David Ospina:GOL:79:
+Camilo Vargas:GOL:83:
+Álvaro Montero:GOL:84:Álvaro Montero@Boca Juniors
+Daniel Muñoz:LD:86:Daniel Muñoz@Crystal Palace
+Jhon Lucumí:ZAG:85:Jhon Lucumí@Juventus
+Santiago Arias:LD:80:
+Willer Ditta:ZAG:80:
+Yerry Mina:ZAG:85:Yerry Mina@Cagliari
+Johan Mojica:LE:84:Johan Mojica@Getafe
+Deiver Machado:LE:80:
+Davinson Sánchez:ZAG:83:
+Kevin Castaño:VOL:84:Kevin Castaño@River Plate
+Richard Ríos:MC:86:Richard Ríos@Benfica
+Jorge Carrascal:MEI/PE/PD:87:Jorge Carrascal@Flamengo
+James Rodríguez:MEI:84:
+Jhon Arias:PD/MC/PE:88:Jhon Arias@Palmeiras
+Gustavo Puerta:MC:79:Gustavo Puerta@Racing de Santander
+Jefferson Lerma:VOL/MC:85:Jefferson Lerma@Crystal Palace
+Juan Fernando Quintero:MEI:83:
+Jaminton Campaz:PE:82:Jaminton Campaz@Rosario Central
+Juan Camilo Portilla:MC/VOL:81:Juan Portilla@Athletico-PR
+Luis Díaz:PE/CA:91:Luis Díaz@Bayern de Munique
+Jhon Córdoba:CA:83:
+Luis Suárez:CA:85:Luis Suárez@Sporting
+Andrés Gómez:PE:87:Andrés Gómez@Vasco
+Cucho Hernández:CA:85:Cucho Hernández@Betis
+# URU|Uruguai
+Sergio Rochet:GOL:82:Sergio Rochet@Internacional
+Fernando Muslera:GOL:86:Fernando Muslera@Estudiantes
+Santiago Mele:GOL:80:Santiago Mele@Junior Barranquilla
+Guillermo Varela:LD:87:Guillermo Varela@Flamengo
+Ronald Araujo:ZAG/LD:87:Ronald Araújo@Liverpool
+José María Giménez:ZAG:86:José Giménez@La Coruña
+Santiago Bueno:ZAG:81:
+Sebastián Cáceres:ZAG:84:Sebastián Cáceres@Celta de Vigo
+Mathías Olivera:LE:84:Mathías Olivera@Napoli
+Joaquín Piquerez:LE:87:Joaquín Piquerez@Palmeiras
+Matías Viña:LE/PE:79:Matías Viña@Cruzeiro
+Manuel Ugarte:VOL:86:Manuel Ugarte@Manchester United
+Emiliano Martínez:VOL/MC:79:Emiliano Martínez@Palmeiras
+Rodrigo Bentancur:VOL/MC:85:Rodrigo Bentancur@Tottenham
+Federico Valverde:MC/LD/PD:92:Federico Valverde@Real Madrid
+Agustín Canobbio:PD/PE:85:Agustín Canobbio@Fluminense
+Juan Manuel Sanabria:MEI:80:
+Giorgian de Arrascaeta:MEI:90:Giorgian de Arrascaeta@Flamengo
+Nicolás de la Cruz:MC/PE/PD:84:Nicolás de la Cruz@Flamengo
+Rodrigo Zalazar:MEI:85:Rodrigo Zalazar@Sporting
+Facundo Pellistri:PD:82:
+Maximiliano Araújo:LE/PE:85:Maximiliano Araújo@Sporting
+Brian Rodríguez:PE:80:
+Rodrigo Aguirre:CA:80:
+Federico Viñas:CA:80:
+Darwin Núñez:CA:86:
+# PER|Peru
+Pedro Gallese:GOL:79:
+Diego Enríquez:GOL:82:Diego Enríquez@Sporting Cristal
+Diego Romero:GOL:80:Diego Romero@Universitario
+Luis Advíncula:LD:85:Luis Advíncula@Alianza Lima
+Aldo Corzo:LD:80:Aldo Corzo@Universitario
+Marcos López:LE:78:
+César Inga:LE:81:César Inga@Universitario
+Luis Abram:ZAG:85:Luis Abram@Sporting Cristal
+Anderson Santamaría:ZAG:82:Anderson Santamaría@Universitario
+Fabio Gruber:ZAG:81:Fabio Gruber@Mainz 05
+Miguel Araujo:ZAG:83:Miguel Araujo@Sporting Cristal
+Erick Noriega:VOL/ZAG:83:Erick Noriega@Grêmio
+Wilder Cartagena:VOL:77:
+Yoshimar Yotún:MC/VOL:83:Yoshimar Yotún@Sporting Cristal
+Jairo Concha:MC/MEI:82:Jairo Concha@Universitario
+Piero Quispe:MEI/MC:85:Piero Quispe@Universitario
+Christofer Gonzales:MEI:83:Christofer Gonzales@Sporting Cristal
+Martín Távara:MC:82:Martín Távara@Sporting Cristal
+André Carrillo:MC:82:André Carrillo@Corinthians
+Edison Flores:PE/MEI:82:Edison Flores@Universitario
+Andy Polo:PD:80:Andy Polo@Universitario
+Bryan Reyna:PE/PD:81:Bryan Reyna@Universitario
+Gianluca Lapadula:CA:84:Gianluca Lapadula@Universitario
+Paolo Guerrero:CA:82:Paolo Guerrero@Alianza Lima
+Alex Valera:CA:82:Alex Valera@Universitario
+# MEX|México
+Guillermo Ochoa:GOL:79:
+Raúl Rangel:GOL:80:
+Carlos Acevedo:GOL:79:
+Edson Álvarez:VOL/ZAG:84:
+Jesús Gallardo:LE:79:
+Johan Vásquez:ZAG/LE:86:Johan Vásquez@Genoa
+César Montes:ZAG:81:
+Israel Reyes:ZAG/LD:80:
+Jorge Sánchez:LD:79:
+Mateo Chávez:LE:79:
+Gilberto Mora:MEI:80:
+Luis Chávez:MC:81:
+Álvaro Fidalgo:MC/MEI:85:Álvaro Fidalgo@Betis
+Brian Gutiérrez:MEI:78:
+Luis Romo:MC:80:
+Erik Lira:VOL:79:
+Obed Vargas:MC:79:
+Orbelín Pineda:MEI:80:
+Santiago Giménez:CA:85:Santiago Giménez@Milan
+Raúl Jiménez:CA:83:Raúl Jiménez@Fulham
+Alexis Vega:PE:81:
+César Huerta:PD:80:
+Armando González:CA:79:
+Guillermo Martínez:CA:78:
+Julián Quiñones:PD:81:
+Roberto Alvarado:PD:80:
+# USA|Estados Unidos
+Chris Brady:GOL:77:
+Matt Freese:GOL:79:
+Matt Turner:GOL:79:
+Alex Freeman:LD:84:Alex Freeman@Villarreal
+Antonee Robinson:LE:86:Antonee Robinson@Fulham
+Auston Trusty:ZAG/LE:80:
+Sergiño Dest:LD:82:
+Chris Richards:ZAG:85:Chris Richards@Crystal Palace
+Miles Robinson:ZAG:78:
+Tim Ream:ZAG:77:
+Mark McKenzie:ZAG:85:Mark McKenzie@Toulouse
+Joe Scally:LD:85:Joe Scally@Mönchengladbach
+Tyler Adams:VOL:86:Tyler Adams@Bournemouth
+Gio Reyna:MEI:80:Gio Reyna@Mönchengladbach
+Weston McKennie:MC:84:Weston McKennie@Juventus
+Brenden Aaronson:MEI/PE:85:Brenden Aaronson@Leeds
+Christian Pulisic:PD/PE/CA:89:Christian Pulisic@Milan
+Cristian Roldan:MC:77:
+Malik Tillman:MEI:84:Malik Tillman@Bayer Leverkusen
+Ricardo Pepi:CA:81:
+Max Arfsten:LE/PE:77:
+Haji Wright:CA:86:Haji Wright@Coventry City
+Folarin Balogun:CA:86:Folarin Balogun@Mônaco
+Tim Weah:PD:81:Tim Weah@Olympique de Marseille
+Alex Zendejas:PD:78:
+# CAN|Canadá
+Dayne St. Clair:GOL:79:
+Maxime Crépeau:GOL:77:
+Owen Goodman:GOL:81:Owen Goodman@Crystal Palace
+Alistair Johnston:LD:81:
+Derek Cornelius:ZAG:84:Derek Cornelius@Olympique de Marseille
+Richie Laryea:LD:77:
+Niko Sigur:LD/MC:84:Niko Sigur@Toulouse
+Joel Waterman:ZAG:76:
+Luc de Fougerolles:ZAG:77:Luc de Fougerolles@Fulham
+Moïse Bombito:ZAG:85:Moïse Bombito@Nice
+Alfie Jones:ZAG:77:
+Alphonso Davies:LE/PE:87:Alphonso Davies@Bayern de Munique
+Stephen Eustáquio:MC:83:
+Ismael Koné:MC:85:Ismaël Koné@Sassuolo
+Tajon Buchanan:PD/LD:84:Tajon Buchanan@Villarreal
+Mathieu Choinière:MC:77:
+Ali Ahmed:PE:77:
+Nathan Saliba:MC:82:Nathan Saliba@Villarreal
+Liam Millar:PE:77:Liam Millar@Hull City
+Jacob Shaffelburg:PE:77:
+Jonathan Osorio:MC:77:
+Jonathan David:CA/MEI:86:Jonathan David@Atlético de Madrid
+Cyle Larin:CA:80:
+Tani Oluwaseyi:CA:83:Tani Oluwaseyi@Villarreal
+Promise David:CA:83:Promise David@Brighton
+# PAN|Panamá
+Orlando Mosquera:GOL:77:
+Luis Mejía:GOL:85:Luis Mejía@Nacional (URU)
+César Samudio:GOL:74:
+César Blackman:LD:77:
+Jorge Gutiérrez:ZAG:80:Jorge Gutiérrez@Universitario
+Amir Murillo:LD:79:
+Fidel Escobar:ZAG:76:
+Andrés Andrade:ZAG:78:
+Edgardo Fariña:ZAG:76:
+José Córdoba:ZAG:79:
+Eric Davis:LE:75:
+Jiovany Ramos:LD:74:
+Roderick Miller:ZAG:75:
+Aníbal Godoy:VOL:77:
+Adalberto Carrasquilla:MC:80:
+Carlos Harvey:VOL:76:
+Cristian Martínez:MC:76:
+José Luis Rodríguez:PD:76:
+César Yanis:PE:77:
+Yoel Bárcenas:PE:76:
+Alberto Quintero:PD:74:
+Azarías Londoño:MC:74:
+Ismael Díaz:CA:78:
+Cecilio Waterman:CA:76:
+José Fajardo:CA:76:
+Tomás Rodríguez:PE:75:
+# CRC|Costa Rica
+Keylor Navas:GOL:83:
+Esteban Alvarado:GOL:75:
+Patrick Sequeira:GOL:76:
+Francisco Calvo:ZAG:77:
+Juan Pablo Vargas:ZAG:77:
+Kendall Waston:ZAG:74:
+Óscar Duarte:ZAG:76:
+Daniel Chacón:ZAG:75:
+Keysher Fuller:LD:75:
+Carlos Martínez:LD:74:
+Bryan Oviedo:LE:74:
+Ronald Matarrita:LE:75:
+Yeltsin Tejeda:VOL:74:
+Celso Borges:MC:74:
+Youstin Salas:MC:74:
+Roan Wilson:MC:74:
+Gerson Torres:MEI:74:
+Douglas López:MC:73:
+Jewison Bennette:PE:76:Jewison Bennette@Sunderland
+Álvaro Zamora:PD:76:
+Anthony Hernández:PD:74:
+Brandon Aguilera:MEI:86:Brandon Aguilera@Rio Ave
+Bryan Ruiz:MEI:73:
+Joel Campbell:PE/CA:76:
+Anthony Contreras:CA:75:
+Johan Venegas:CA:73:
+# JAM|Jamaica
+Omario White:GOL:70:
+Kemal Mattocks:GOL:68:
+Marcodean Spence:GOL:68:
+Javan Foster:ZAG:70:
+Jaeden Morgan:ZAG:69:
+Jelani Bradshaw:LD:69:
+Romie Henry:LE:69:
+Jahmarie Nolan:ZAG:68:
+Jaeshawn Edwards:MC:70:
+Raheen Kelly:MC:69:
+Jaheem Bennett:MC:69:
+Rajon McKenzie:VOL:69:
+Kelvin Brown:MEI/PE:70:
+Nathaniel McCarthy:MC:69:
+Justin Hayles:MC:68:
+Kai Williamson:MC:68:
+Duwayne Burgher:MEI:69:
+Anthoney Lyle:CA:69:
+Kenoy Banton:CA:70:
+Tyrique Robinson:PE:69:
+# FRA|França
+Mike Maignan:GOL:90:Mike Maignan@Milan
+Brice Samba:GOL:86:Brice Samba@Rennes
+Robin Risser:GOL:85:Robin Risser@Lens
+Ibrahima Konaté:ZAG:88:Ibrahima Konaté@Real Madrid
+Lucas Hernández:LE/ZAG:88:Lucas Hernández@PSG
+William Saliba:ZAG:92:William Saliba@Arsenal
+Dayot Upamecano:ZAG:91:Dayot Upamecano@Bayern de Munique
+Maxence Lacroix:ZAG:86:Maxence Lacroix@Chelsea
+Lucas Digne:LE:84:Lucas Digne@Aston Villa
+Malo Gusto:LD:85:Malo Gusto@Chelsea
+Jules Koundé:LD/ZAG:91:Jules Koundé@Barcelona
+Théo Hernández:LE:87:
+N'Golo Kanté:VOL:84:
+Manu Koné:MC:86:Manu Koné@Roma
+Adrien Rabiot:MC/VOL:88:Adrien Rabiot@Milan
+Aurélien Tchouaméni:VOL/ZAG/MC:91:Aurélien Tchouaméni@Real Madrid
+Warren Zaïre-Emery:MC:86:Warren Zaïre-Emery@PSG
+Ousmane Dembélé:CA/PE/PD:94:Ousmane Dembélé@PSG
+Désiré Doué:PD/MEI/PE:89:Désiré Doué@PSG
+Jean-Philippe Mateta:CA:86:Jean-Philippe Mateta@Crystal Palace
+Kylian Mbappé:CA/PE/PD:97:Kylian Mbappé@Real Madrid
+Michael Olise:PD:92:Michael Olise@Bayern de Munique
+Maghnes Akliouche:PD/MEI:85:Maghnes Akliouche@Mônaco
+Bradley Barcola:PE:88:Bradley Barcola@Liverpool
+Rayan Cherki:MEI/PD:87:Rayan Cherki@Manchester City
+Marcus Thuram:CA/PE:89:Marcus Thuram@Inter de Milão
+# ING|Inglaterra
+Jordan Pickford:GOL:86:Jordan Pickford@Everton
+Dean Henderson:GOL:86:Dean Henderson@Crystal Palace
+James Trafford:GOL:85:James Trafford@Leeds
+Dan Burn:ZAG/LE:84:Dan Burn@Newcastle
+Marc Guéhi:ZAG:90:Marc Guéhi@Manchester City
+Reece James:LD/VOL/PD:88:Reece James@Chelsea
+Ezri Konsa:ZAG/LD:88:Ezri Konsa@Arsenal
+Tino Livramento:LD:85:Tino Livramento@Newcastle
+Nico O'Reilly:LE/MC:85:Nico O'Reilly@Manchester City
+Jarell Quansah:ZAG:84:Jarell Quansah@Bayer Leverkusen
+Djed Spence:LD/LE/PD:86:Djed Spence@Inter de Milão
+John Stones:ZAG:88:John Stones@Inter de Milão
+Elliot Anderson:VOL/MC:87:Elliot Anderson@Manchester City
+Jude Bellingham:MEI/MC/PE:93:Jude Bellingham@Real Madrid
+Eberechi Eze:MEI/MC/PE:89:Eberechi Eze@Arsenal
+Jordan Henderson:MC:83:Jordan Henderson@Brentford
+Kobbie Mainoo:MC:85:Kobbie Mainoo@Manchester United
+Declan Rice:MC/VOL:92:Declan Rice@Arsenal
+Morgan Rogers:MEI/PE/PD:88:Morgan Rogers@Chelsea
+Anthony Gordon:PE:88:Anthony Gordon@Barcelona
+Harry Kane:CA:95:Harry Kane@Bayern de Munique
+Noni Madueke:PD:87:Noni Madueke@Arsenal
+Marcus Rashford:PE/PD/CA:87:Marcus Rashford@Manchester United
+Bukayo Saka:PD/LE/PE:92:Bukayo Saka@Arsenal
+Ivan Toney:CA:84:
+Ollie Watkins:CA:86:Ollie Watkins@Aston Villa
+# ESP|Espanha
+Unai Simón:GOL:89:Unai Simón@Athletic Bilbao
+David Raya:GOL:92:David Raya@Arsenal
+Joan García:GOL:88:Joan García@Barcelona
+Marc Cucurella:LE/PE:88:Marc Cucurella@Real Madrid
+Álex Grimaldo:LE/PE:89:Alejandro Grimaldo@Atlético de Madrid
+Pau Cubarsí:ZAG:89:Pau Cubarsí@Barcelona
+Aymeric Laporte:ZAG:85:Aymeric Laporte@Athletic Bilbao
+Marc Pubill:LD/ZAG:84:Marc Pubill@Atlético de Madrid
+Eric García:ZAG/LD/VOL:86:Eric García@Barcelona
+Marcos Llorente:LD/VOL/MC:89:Marcos Llorente@Atlético de Madrid
+Pedro Porro:LD/PD:87:Pedro Porro@Tottenham
+Pedri:MC/VOL/PE:93:Pedri@Barcelona
+Fabián Ruiz:MC/VOL:90:Fabián Ruiz@PSG
+Martín Zubimendi:VOL/MC:89:Martín Zubimendi@Arsenal
+Gavi:MC:87:Gavi@Barcelona
+Rodri:VOL/MC:92:Rodri@Barcelona
+Álex Baena:PE/MC/MEI:87:Álex Baena@Atlético de Madrid
+Mikel Merino:MC/CA:90:Mikel Merino@Arsenal
+Mikel Oyarzabal:CA/PE:86:Mikel Oyarzabal@Real Sociedad
+Dani Olmo:MEI/PE/PD:89:Dani Olmo@Barcelona
+Nico Williams:PE:86:Nico Williams@Athletic Bilbao
+Yéremy Pino:PE/PD:85:Yéremy Pino@Crystal Palace
+Ferran Torres:CA/PE/PD:88:Ferran Torres@PSG
+Borja Iglesias:CA:86:Borja Iglesias@Celta de Vigo
+Víctor Muñoz:PE:83:Víctor Muñoz@Osasuna
+Lamine Yamal:PD:95:Lamine Yamal@Barcelona
+# ALE|Alemanha
+Oliver Baumann:GOL:86:Oliver Baumann@Hoffenheim
+Manuel Neuer:GOL:88:Manuel Neuer@Bayern de Munique
+Alexander Nübel:GOL:85:Alexander Nübel@VfB Stuttgart
+Waldemar Anton:ZAG:87:Waldemar Anton@Borussia Dortmund
+Nathaniel Brown:LE:84:Nathaniel Brown@Eintracht Frankfurt
+Pascal Groß:MC:85:Pascal Groß@Borussia Dortmund
+Joshua Kimmich:VOL/LD/MC:92:Joshua Kimmich@Bayern de Munique
+Felix Nmecha:MC/VOL:85:Felix Nmecha@Borussia Dortmund
+Aleksandar Pavlović:VOL:87:Aleksandar Pavlović@Bayern de Munique
+David Raum:LE:86:David Raum@RB Leipzig
+Antonio Rüdiger:ZAG:90:Antonio Rüdiger@Real Madrid
+Nico Schlotterbeck:ZAG:90:Nico Schlotterbeck@Borussia Dortmund
+Angelo Stiller:MC:86:Angelo Stiller@VfB Stuttgart
+Jonathan Tah:ZAG:90:Jonathan Tah@Bayern de Munique
+Malick Thiaw:ZAG:86:Malick Thiaw@Newcastle
+Nadiem Amiri:MEI:86:Nadiem Amiri@Mainz 05
+Maximilian Beier:CA/PE:85:Maximilian Beier@Borussia Dortmund
+Leon Goretzka:MC:86:Leon Goretzka@Aston Villa
+Kai Havertz:CA/MEI:90:Kai Havertz@Arsenal
+Lennart Karl:PD/MEI:84:Lennart Karl@Bayern de Munique
+Jamie Leweling:PD:85:Jamie Leweling@VfB Stuttgart
+Jamal Musiala:MEI/MC/PE:92:Jamal Musiala@Bayern de Munique
+Leroy Sané:PD:87:
+Deniz Undav:CA:86:Deniz Undav@VfB Stuttgart
+Florian Wirtz:MEI/PE/CA:91:Florian Wirtz@Liverpool
+Nick Woltemade:CA:86:Nick Woltemade@Juventus
+# POR|Portugal
+Diogo Costa:GOL:90:Diogo Costa@Porto
+José Sá:GOL:84:
+Rui Silva:GOL:85:Rui Silva@Sporting
+Ricardo Velho:GOL:82:
+Diogo Dalot:LD/LE/PE:85:Diogo Dalot@Manchester United
+Matheus Nunes:LD/MC/PE:87:Matheus Nunes@Manchester City
+Nelson Semedo:LD:84:
+João Cancelo:LD/LE/PD:86:João Cancelo@Barcelona
+Nuno Mendes:LE/PE:91:Nuno Mendes@PSG
+Gonçalo Inácio:ZAG:86:Gonçalo Inácio@Sporting
+Renato Veiga:ZAG/LE:85:Renato Veiga@Villarreal
+Rúben Dias:ZAG:91:Rúben Dias@Manchester City
+Tomás Araújo:ZAG:85:Tomás Araújo@Benfica
+Rúben Neves:VOL:85:
+Samuel Costa:MC:83:
+João Neves:MC/VOL:89:João Neves@PSG
+Vitinha:VOL:93:Vitinha@PSG
+Bruno Fernandes:MEI:90:Bruno Fernandes@Manchester United
+Bernardo Silva:MEI/MC/PD:90:Bernardo Silva@Real Madrid
+João Félix:MEI/CA:85:
+Francisco Trincão:PD:86:Francisco Trincão@Sporting
+Francisco Conceição:PD:86:Francisco Conceição@Juventus
+Pedro Neto:PD/PE:88:Pedro Neto@Chelsea
+Rafael Leão:PE:89:Rafael Leão@Milan
+Gonçalo Guedes:PE/PD:84:Gonçalo Guedes@Real Sociedad
+Gonçalo Ramos:CA:87:Gonçalo Ramos@Milan
+Cristiano Ronaldo:CA:87:
+# ITA|Itália
+Gianluigi Donnarumma:GOL:93:Gianluigi Donnarumma@Manchester City
+Alex Meret:GOL:85:Alex Meret@Napoli
+Guglielmo Vicario:GOL:87:Guglielmo Vicario@Juventus
+Francesco Acerbi:ZAG:83:Francesco Acerbi@Inter de Milão
+Alessandro Bastoni:ZAG:91:Alessandro Bastoni@Inter de Milão
+Alessandro Buongiorno:ZAG:85:Alessandro Buongiorno@Napoli
+Andrea Cambiaso:LE/LD:87:Andrea Cambiaso@Juventus
+Diego Coppola:ZAG:84:Diego Coppola@Paris FC
+Giovanni Di Lorenzo:LD/ZAG/PD:87:Giovanni Di Lorenzo@Napoli
+Federico Dimarco:LE/PE:89:Federico Dimarco@Inter de Milão
+Federico Gabbia:ZAG:84:Federico Gabbia@Milan
+Federico Gatti:ZAG:84:Federico Gatti@Juventus
+Destiny Udogie:LE:85:Destiny Udogie@Tottenham
+Matteo Zappacosta:LD:82:Matteo Zappacosta@Atalanta
+Nicolò Barella:MC/VOL/MEI:91:Nicolò Barella@Inter de Milão
+Cesare Casadei:MC:85:Cesare Casadei@Torino
+Davide Frattesi:MC/MEI:86:Davide Frattesi@Lazio
+Manuel Locatelli:VOL/MC:87:Manuel Locatelli@Juventus
+Samuele Ricci:VOL/MC:84:Samuele Ricci@Como
+Nicolò Rovella:VOL/MC:86:Nicolò Rovella@Lazio
+Sandro Tonali:VOL/MC:89:Sandro Tonali@Tottenham
+Moise Kean:CA:85:Moise Kean@Como
+Lorenzo Lucca:CA:83:Lorenzo Lucca@Napoli
+Daniel Maldini:MEI/PE:84:Daniel Maldini@Cagliari
+Riccardo Orsolini:PD:86:Riccardo Orsolini@Bologna
+Giacomo Raspadori:CA/MEI:85:Giacomo Raspadori@Atalanta
+Mateo Retegui:CA:86:
+# HOL|Holanda
+Mark Flekken:GOL:85:Mark Flekken@Bayer Leverkusen
+Robin Roefs:GOL:84:Robin Roefs@Sunderland
+Bart Verbruggen:GOL:86:Bart Verbruggen@Brighton
+Nathan Aké:ZAG/LE:86:Nathan Aké@Manchester City
+Virgil van Dijk:ZAG:92:Virgil van Dijk@Liverpool
+Denzel Dumfries:LD/PD:88:Denzel Dumfries@Real Madrid
+Jorrel Hato:LE/ZAG:85:Jorrel Hato@Chelsea
+Jan Paul van Hecke:ZAG:85:Jan Paul van Hecke@Tottenham
+Jurriën Timber:LD/ZAG/LE:89:Jurriën Timber@Arsenal
+Micky van de Ven:ZAG/LE:87:Micky van de Ven@Tottenham
+Mats Wieffer:VOL/LD:85:Mats Wieffer@Brighton
+Ryan Gravenberch:VOL/MC:89:Ryan Gravenberch@Liverpool
+Frenkie de Jong:MC/ZAG/VOL:90:Frenkie de Jong@Barcelona
+Teun Koopmeiners:MC:86:Teun Koopmeiners@Juventus
+Tijjani Reijnders:MC:89:Tijjani Reijnders@Manchester City
+Marten de Roon:VOL:84:Marten de Roon@Roma
+Guus Til:MEI:82:
+Quinten Timber:MC:85:Quinten Timber@Crystal Palace
+Brian Brobbey:CA:85:Brian Brobbey@Sunderland
+Memphis Depay:CA/PE:85:Memphis Depay@Corinthians
+Cody Gakpo:PE/CA:89:Cody Gakpo@Liverpool
+Justin Kluivert:MEI/PE:86:Justin Kluivert@Bournemouth
+Noa Lang:PE:85:Noa Lang@Napoli
+Donyell Malen:PD/CA:85:Donyell Malen@Roma
+Crysencio Summerville:PE:84:
+Wout Weghorst:CA:82:
+# BEL|Bélgica
+Thibaut Courtois:GOL:93:Thibaut Courtois@Real Madrid
+Mike Penders:GOL:80:Mike Penders@Strasbourg
+Senne Lammens:GOL:84:Senne Lammens@Manchester United
+Koni De Winter:ZAG:84:Koni De Winter@Milan
+Zeno Debast:ZAG:85:Zeno Debast@Sporting
+Nathan Ngoy:ZAG:84:Nathan Ngoy@Lille
+Brandon Mechele:ZAG:80:
+Arthur Theate:ZAG/LE:85:Arthur Theate@Bologna
+Thomas Meunier:LD:84:Thomas Meunier@Sunderland
+Timothy Castagne:LD/LE:84:Timothy Castagne@Fulham
+Maxim De Cuyper:LE:85:Maxim De Cuyper@Brighton
+Joaquin Seys:LE:79:
+Kevin De Bruyne:MEI/MC:89:Kevin De Bruyne@Napoli
+Amadou Onana:VOL/MC:86:Amadou Onana@Aston Villa
+Nicolas Raskin:MC:82:
+Youri Tielemans:MC/VOL/MEI:87:Youri Tielemans@Manchester United
+Hans Vanaken:MEI:83:
+Axel Witsel:VOL:85:Axel Witsel@Nice
+Charles De Ketelaere:MEI/CA:86:Charles De Ketelaere@Atalanta
+Mathias Fernández-Pardo:PE:83:Mathias Fernández-Pardo@Lille
+Jérémy Doku:PE/PD:87:Jérémy Doku@Manchester City
+Romelu Lukaku:CA:85:Romelu Lukaku@Napoli
+Alexis Saelemaekers:PD/LD:84:Alexis Saelemaekers@Milan
+Leandro Trossard:PE:86:Leandro Trossard@Arsenal
+Dodi Lukebakio:PD/PE/CA:84:Dodi Lukébakio@Benfica
+Diego Moreira:PE:80:Diego Moreira@Strasbourg
+`;
+const STAR_KEY='futfut_estrelato_v1';
+const NATS={BRA:['Brasil','🇧🇷'],ARG:['Argentina','🇦🇷'],URU:['Uruguai','🇺🇾'],COL:['Colômbia','🇨🇴'],EQU:['Equador','🇪🇨'],PAR:['Paraguai','🇵🇾'],VEN:['Venezuela','🇻🇪'],CHI:['Chile','🇨🇱'],BOL:['Bolívia','🇧🇴'],PER:['Peru','🇵🇪'],
+ MEX:['México','🇲🇽'],USA:['Estados Unidos','🇺🇸'],CAN:['Canadá','🇨🇦'],PAN:['Panamá','🇵🇦'],CRC:['Costa Rica','🇨🇷'],JAM:['Jamaica','🇯🇲'],
+ FRA:['França','🇫🇷'],ING:['Inglaterra','🏴󠁧󠁢󠁥󠁮󠁧󠁿'],ESP:['Espanha','🇪🇸'],ALE:['Alemanha','🇩🇪'],POR:['Portugal','🇵🇹'],ITA:['Itália','🇮🇹'],HOL:['Holanda','🇳🇱'],BEL:['Bélgica','🇧🇪']};
+const NT_CA=['BRA','ARG','URU','COL','EQU','PAR','VEN','CHI','BOL','PER','MEX','USA','CAN','PAN','CRC','JAM'];
+const NT_EU=['FRA','ING','ESP','ALE','POR','ITA','HOL','BEL'];
+const NTN={WC:'Copa do Mundo',CA:'Copa América',EU:'Euro'};
+const FORTES={fin:'Finalização',pas:'Passe',dri:'Drible',vel:'Velocidade',def:'Defesa',for:'Força'};
+const SKIN=['#f2d0b1','#e0ac85','#c68642','#8d5524','#5a3a22'];
+const HAIRC=['#1b1b1b','#5a3720','#b8860b','#c2410c','#e5e5e5'];
+const HAIRS=['Curto','Raspado','Black power','Moicano','Comprido'];
+const POSN={GOL:'Goleiro',ZAG:'Zagueiro',LE:'Lateral esquerdo',LD:'Lateral direito',VOL:'Volante',MC:'Meio-campo',MEI:'Meia',PE:'Ponta esquerda',PD:'Ponta direita',CA:'Centroavante'};
+const ST=()=>C.st, SP=()=>PL(C.st.pid);
+const sAge=()=>C.st.age0+C.season-1;
+const natN=k=>NATS[k]?NATS[k][1]+' '+NATS[k][0]:k;
+
+/* ---------- desenho do jogador (original, sem foto) ---------- */
+function avatar(lk,colA,colB,num,size=96){
+ const sk=SKIN[lk.skin]||SKIN[1],hc=HAIRC[lk.hc]||HAIRC[0];
+ const hair=[`<path d="M30 40c0-16 10-24 20-24s20 8 20 24c-3-6-10-10-20-10s-17 4-20 10z" fill="${hc}"/>`,
+  `<path d="M31 38c1-13 9-19 19-19s18 6 19 19c-4-4-11-6-19-6s-15 2-19 6z" fill="${hc}" opacity=".55"/>`,
+  `<circle cx="50" cy="30" r="22" fill="${hc}"/>`,
+  `<path d="M44 12h12l-1 26h-10z" fill="${hc}"/>`,
+  `<path d="M28 44c0-20 10-28 22-28s22 8 22 28v14c-3 0-4-6-4-12-4-6-10-10-18-10s-14 4-18 10c0 6-1 12-4 12z" fill="${hc}"/>`][lk.hs]||'';
+ return `<svg class="avt" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="Desenho do jogador">
+ <circle cx="50" cy="50" r="49" fill="#0b1440"/>
+ <path d="M16 100c2-20 16-30 34-30s32 10 34 30z" fill="${colA}"/><path d="M40 72l10 10 10-10" fill="none" stroke="${colB}" stroke-width="4"/>
+ <text x="50" y="96" text-anchor="middle" font-size="14" font-weight="900" fill="${colB}" font-family="system-ui">${num}</text>
+ <rect x="43" y="58" width="14" height="14" rx="5" fill="${sk}"/>
+ ${lk.hs===2?hair:''}<ellipse cx="50" cy="42" rx="19" ry="22" fill="${sk}"/>${lk.hs!==2?hair:''}
+ <circle cx="43" cy="44" r="2.4" fill="#111"/><circle cx="57" cy="44" r="2.4" fill="#111"/><path d="M44 54q6 4 12 0" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+}
+function myAvatar(size){const st=ST(),k=KIT[me().club]||['band','#191970','#fff'];return avatar(st.look,k[1],k[2]==='#ffffff'&&k[1]==='#ffffff'?'#191970':k[2],st.num,size)}
+
+/* ---------- seleções ---------- */
+function ntBuild(){
+ C.NX=[];const byName=new Map();C.clubs.forEach(c=>byName.set(c.club,c.i));
+ let cur=null;
+ NT_RAW.trim().split('\n').forEach(l=>{
+  if(l.startsWith('#')){cur=l.slice(2,5);return}
+  const[n,ps,o,link]=l.split(':');const pp=ps.split('/').filter(x=>GOF[x]);
+  if(link){const[ln,lc]=link.split('@');const ci=byName.get(lc);const p=C.P.find(x=>x.n===ln&&x.c===ci&&!x.nat);if(p){p.nat=cur;return}}
+  C.NX.push({n,s:shortName(n),ps:pp,o:+o,o0:+o,nat:cur,ga:0,as:0,nx:1});
+ });
+}
+const ntPool=k=>[...C.P.filter(p=>p.nat===k),...C.NX.filter(x=>x.nat===k)];
+function ntSquad(k){
+ const pool=ntPool(k).sort((a,b)=>b.o-a.o),g=p=>GOF[p.ps[0]],q={G:3,D:8,M:7,A:5},out=[];
+ pool.forEach(p=>{if(q[g(p)]>0){q[g(p)]--;out.push(p)}});
+ pool.forEach(p=>{if(out.length<23&&!out.includes(p))out.push(p)});
+ return out;
+}
+function listXI(pl,form){
+ const sl=slotList(form),srt=[...pl].sort((a,b)=>b.o-a.o),ch=[];
+ for(const p of srt){if(ch.length>=11)break;if(assign([...ch,p],sl))ch.push(p)}
+ const a=assign(ch,sl)||[],used=new Set();const xi=sl.map((s,i)=>{const p=a[i]||null;if(p)used.add(p);return p});
+ sl.forEach((s,i)=>{if(xi[i])return;let best=null,be=-1;srt.forEach(p=>{if(used.has(p))return;const e=effC(p,s);if(e>be){be=e;best=p}});if(best){xi[i]=best;used.add(best)}});
+ return sl.map((s,i)=>({...s,p:xi[i],eff:xi[i]?effC(xi[i],s):0}));
+}
+function ntTeam(k){const sqd=ntSquad(k);const lu=listXI(sqd,'4-3-3');const r=rawStr(lu);return{k,sqd,lu,r,pw:lu.reduce((a,s)=>a+s.eff,0)/11}}
+function luScorer(lu){const sl=lu.filter(s=>s.p&&s.g!=='G');const w=sl.map(s=>({D:.4,M:1.5,A:4}[s.g])*s.eff/70*(s.p.star&&C.st.fortes.includes('fin')?1.45:1));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<sl.length;i++){r-=w[i];if(r<0)return sl[i].p}return sl[0]&&sl[0].p}
+function luAssist(lu,sc){const sl=lu.filter(s=>s.p&&s.p!==sc);const w=sl.map(s=>({G:.03,D:.5,M:1.6,A:1.1}[s.g])*(s.p.star&&C.st.fortes.includes('pas')?1.6:1));let r=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<sl.length;i++){r-=w[i];if(r<0)return sl[i].p}return null}
+function ntMatch(A,B,ko,et){
+ const la=cLam(A.r,B.r)*90,lb=cLam(B.r,A.r)*90;const m={a:A.k,b:B.k,ga:0,gb:0,ev:[],pens:null,et:false};
+ const goals=(T,side,n,mn,mx)=>{for(let i=0;i<n;i++){const p=luScorer(T.lu);const as=Math.random()<.72?luAssist(T.lu,p):null;m.ev.push({side,p,as,min:ri(mn,mx)})}};
+ const x=poi(la),y=poi(lb);m.ga=x;m.gb=y;goals(A,'a',x,1,90);goals(B,'b',y,1,90);
+ if(ko&&m.ga===m.gb){if(et){m.et=true;const x2=poi(la/3),y2=poi(lb/3);m.ga+=x2;m.gb+=y2;goals(A,'a',x2,91,120);goals(B,'b',y2,91,120)}
+  if(m.ga===m.gb){let pa=0,pb=0;for(let i=0;i<5;i++){pa+=Math.random()<.76;pb+=Math.random()<.76}while(pa===pb){pa+=Math.random()<.76;pb+=Math.random()<.76}m.pens={a:pa,b:pb}}}
+ m.ev.forEach(e=>{if(e.p){e.p.ga=(e.p.ga||0);}});
+ m.w=m.ga>m.gb?A.k:m.gb>m.ga?B.k:m.pens?(m.pens.a>m.pens.b?A.k:B.k):null;
+ starNTLine(A,B,m);
+ return m;
+}
+function starNTLine(A,B,m){
+ const st=ST(),p=SP();let side=A.k===st.nat?'a':B.k===st.nat?'b':null;if(!side)return;
+ const T=side==='a'?A:B;if(!T.sqd.includes(p))return;
+ const inXI=T.lu.some(s=>s.p===p);let mins=inXI?90:(Math.random()<.45?ri(15,35):0);if(!mins)return;
+ const g=m.ev.filter(e=>e.p===p).length,a=m.ev.filter(e=>e.as===p).length;
+ const gf=side==='a'?m.ga:m.gb,gc=side==='a'?m.gb:m.ga;
+ const r=rateStar(p,g,a,gf,gc,mins);
+ st.nt.caps++;st.nt.g+=g;st.nt.a+=a;
+ (st.ntCur=st.ntCur||[]).push({opp:side==='a'?B.k:A.k,s:`${gf} x ${gc}${m.pens?` (pên. ${side==='a'?m.pens.a:m.pens.b}x${side==='a'?m.pens.b:m.pens.a})`:''}`,g,a,r,mins});
+}
+function groupStage(teams,n){
+ const ord=[...teams].sort((x,y)=>y.pw-x.pw),per=teams.length/n,G=[...Array(n)].map((_,i)=>({nm:'Grupo '+'ABCDEFGH'[i],t:[],tab:{}}));
+ for(let pot=0;pot<per;pot++){const slice=shuffle(ord.slice(pot*n,pot*n+n));slice.forEach((T,i)=>G[i].t.push(T))}
+ G.forEach(g=>{g.t.forEach(T=>g.tab[T.k]={id:T.k,P:0,J:0,V:0,E:0,D:0,GP:0,GC:0});
+  for(let i=0;i<g.t.length;i++)for(let j=i+1;j<g.t.length;j++){const m=ntMatch(g.t[i],g.t[j],false);const h=g.tab[m.a],a=g.tab[m.b];h.J++;a.J++;h.GP+=m.ga;h.GC+=m.gb;a.GP+=m.gb;a.GC+=m.ga;
+   if(m.ga>m.gb){h.V++;h.P+=3;a.D++}else if(m.gb>m.ga){a.V++;a.P+=3;h.D++}else{h.E++;a.E++;h.P++;a.P++}}
+  g.rank=Object.values(g.tab).sort((x,y)=>y.P-x.P||(y.GP-y.GC)-(x.GP-x.GC)||y.GP-x.GP||Math.random()-.5).map(r=>r.id)});
+ return G;
+}
+function runKO(pairs,TM,opt){
+ const rounds=[];let cur=pairs,third=null;
+ while(true){const nm=opt.names[cur.length]||'Fase';const ties=cur.map(([a,b])=>({a,b,m:ntMatch(TM[a],TM[b],true,opt.et(cur.length))}));
+  if(cur.length===1){if(third)rounds.push(third);rounds.push({nm,ties});break}
+  rounds.push({nm,ties});
+  if(cur.length===2&&opt.third){const l=ties.map(t=>t.m.w===t.a?t.b:t.a);third={nm:'Disputa de 3º lugar',ties:[{a:l[0],b:l[1],m:ntMatch(TM[l[0]],TM[l[1]],true,opt.et(0))}]}}
+  const w=ties.map(t=>t.m.w);cur=[];for(let i=0;i<w.length;i+=2)cur.push([w[i],w[i+1]]);
+ }
+ return rounds;
+}
+function runTourney(t){
+ const keys=t==='WC'?Object.keys(NATS):t==='CA'?NT_CA:NT_EU;const TM={};keys.forEach(k=>TM[k]=ntTeam(k));
+ const st=ST();st.ntCur=[];const mine=keys.includes(st.nat);const called=mine&&TM[st.nat].sqd.includes(SP());
+ const names={8:'Oitavas de final',4:'Quartas de final',2:'Semifinal',1:'Final'};
+ let G,pairs;
+ if(t==='WC'){G=groupStage(keys.map(k=>TM[k]),6);const tab=(k,g)=>g.tab[k];
+  const win=G.map(g=>({k:g.rank[0],r:g.tab[g.rank[0]]})),run=G.map(g=>({k:g.rank[1],r:g.tab[g.rank[1]]})),thr=G.map(g=>({k:g.rank[2],r:g.tab[g.rank[2]]}));
+  const so=(a,b)=>b.r.P-a.r.P||(b.r.GP-b.r.GC)-(a.r.GP-a.r.GC)||b.r.GP-a.r.GP;
+  const seeds=[...win.sort(so),...run.sort(so),...thr.sort(so).slice(0,4)].map(x=>x.k);
+  const bo=bracketOrder(16).map(i=>seeds[i]);pairs=[];for(let i=0;i<16;i+=2)pairs.push([bo[i],bo[i+1]]);
+  var KO=runKO(pairs,TM,{names,third:true,et:()=>true});
+ }else if(t==='CA'){G=groupStage(keys.map(k=>TM[k]),4);const r=G.map(g=>g.rank);
+  pairs=[[r[0][0],r[1][1]],[r[2][0],r[3][1]],[r[1][0],r[0][1]],[r[3][0],r[2][1]]];
+  var KO=runKO(pairs,TM,{names,third:true,et:n=>n===1});
+ }else{G=groupStage(keys.map(k=>TM[k]),2);const r=G.map(g=>g.rank);pairs=[[r[0][0],r[1][1]],[r[1][0],r[0][1]]];
+  var KO=runKO(pairs,TM,{names,third:false,et:()=>true});}
+ const fin=KO.find(r=>r.nm==='Final').ties[0];const champ=fin.m.w;
+ const res={t,s:C.season,champ,vice:champ===fin.a?fin.b:fin.a,G:G.map(g=>({nm:g.nm,rank:g.rank.map(k=>({k,...g.tab[k]}))})),KO:KO.map(r=>({nm:r.nm,ties:r.ties.map(x=>({a:x.a,b:x.b,s:`${x.m.ga} x ${x.m.gb}${x.m.pens?` (pên. ${x.m.pens.a}x${x.m.pens.b})`:x.m.et?' (prorr.)':''}`,w:x.m.w}))})),
+  mine,called,matches:st.ntCur,sq:{}};
+ keys.forEach(k=>res.sq[k]=TM[k].sqd.filter(p=>!p.nx).map(p=>p.i));
+ // posição da seleção do jogador
+ if(mine){let pos='Fase de grupos';KO.forEach(r=>r.ties.forEach(x=>{if(x.a===st.nat||x.b===st.nat)pos=r.nm}));if(champ===st.nat)pos='Campeão';else if(res.vice===st.nat)pos='Vice-campeão';res.pos=pos}
+ if(called){st.nt.tour.push({s:C.season,t,pos:res.pos,g:st.ntCur.reduce((a,x)=>a+x.g,0),j:st.ntCur.length});if(champ===st.nat)addTroph(NTN[t])}
+ pushNews(`${NATS[champ][1]} ${NATS[champ][0]} é campeã da ${NTN[t]}!`);
+ return res;
+}
+function starNT(ev){
+ const r=runTourney(ev.t);(C.st.ntRes=C.st.ntRes||{})[ev.t]=r;C.st.ntShow=ev.t;C.day++;PEND=null;cSave();sRender('nt');
+}
+
+/* ---------- nota e lances do jogador ---------- */
+function rateStar(p,g,a,gf,gc,mins){
+ const st=ST(),grp=GOF[p.ps[0]];let r=6.05+(p.o-78)*.045+g*.95+a*.6+(gf>gc?.35:gf<gc?-.35:0)+rnd(-.55,.6);
+ if((grp==='D'||grp==='G')&&gc===0)r+=st.fortes.includes('def')?.7:.5;
+ if(grp==='G')r+=(gc>=3?-.6:0);
+ if(st.fortes.includes('for'))r+=.1;
+ if(mins<45)r=6+(r-6)*.6;
+ return Math.round(clamp(r,3.5,10)*10)/10;
+}
+function starMatch(f,m){
+ const st=ST(),p=SP();if(p.c!==C.me)return;
+ const xi=xiOf(C.me),home=m.h===C.me,side=home?'h':'a';let mins=0;
+ if(xi.includes(p.i))mins=90;
+ else{const lu=lineupC(C.me),grp=GOF[p.ps[0]],same=lu.filter(s=>s.g===grp);const worst=same.length?Math.min(...same.map(s=>s.eff)):70;
+  const rot=grp==='G'?0:clamp((p.o-worst+4)/12,0,.3);let ch=clamp((p.o-worst+10)/16,.06,.65);if(grp==='G')ch*=.15;if(sAge()<=17)ch*=.6;
+  const start=Math.random()<rot;if(start||Math.random()<ch){mins=start?ri(60,90):ri(12,35);
+   const rate={A:.5,M:.2,D:.05,G:0}[grp]*(st.fortes.includes('fin')?1.4:1)*Math.pow(p.o/82,3)*mins/90;
+   const ng=poi(rate);for(let k=0;k<ng;k++){m.ev.push({min:ri(91-mins,90),side,pid:p.i,ast:null});if(home)m.gh++;else m.ga++}
+   m.ev.forEach(e=>{if(e.side===side&&e.pid!==p.i&&e.ast==null&&e.min>=90-mins&&Math.random()<.22*(st.fortes.includes('pas')?1.5:1))e.ast=p.i});
+   m.ev.sort((x,y)=>x.min-y.min);p.ap++}}
+ if(!mins){st.cur.bench++;return}
+ const g=m.ev.filter(e=>e.pid===p.i).length,a=m.ev.filter(e=>e.ast===p.i).length,gf=home?m.gh:m.ga,gc=home?m.ga:m.gh;
+ const r=rateStar(p,g,a,gf,gc,mins);const cn=f.comp.name;
+ const c=st.cur;c.j++;if(mins<90)c.sub++;c.g+=g;c.a+=a;c.rs+=r;const cc=c.comps[cn]||(c.comps[cn]={j:0,g:0,a:0});cc.j++;cc.g+=g;cc.a+=a;
+ st.recent.unshift({t:evTitle(curEv()),h:m.h,a:m.a,s:`${m.gh} x ${m.ga}${m.pens?` (pên. ${m.pens.h}x${m.pens.a})`:''}`,g,a,r,mins});if(st.recent.length>12)st.recent.length=12;
+ if(r>=8.5)pushNews(`⭐ ${esc(p.n)} brilhou: nota ${r}${g?`, ${g} gol(s)`:''}${a?`, ${a} assistência(s)`:''}.`);
+}
+
+/* ---------- temporada ---------- */
+function starSeasonStart(){
+ const st=ST();st.cur={j:0,sub:0,g:0,a:0,rs:0,bench:0,comps:{},club:C.me};st.recent=[];st.ntCur=[];st.ntRes={};st.offers=st.offers||[];
+ const end=C.cal.findIndex(e=>e.k==='end');const ins=[];
+ if(C.season%4===0)ins.push({k:'nt',t:'WC'});if(C.season%4===2)ins.push({k:'nt',t:'CA'},{k:'nt',t:'EU'});
+ C.cal.splice(end,0,...ins);
+}
+const avgR=c=>c.j?Math.round(c.rs/c.j*100)/100:0;
+function starGrowth(p,age,avg){
+ const st=ST();let d;
+ if(age<=18)d=ri(4,7);else if(age<=21)d=ri(3,5);else if(age<=24)d=ri(1,3);else if(age<=28)d=ri(0,2);else if(age<=31)d=ri(-1,1);else if(age<=34)d=ri(-3,-1);else d=ri(-4,-2);
+ if(avg>=7.3)d+=1;else if(avg&&avg<6.2)d-=1;if(st.cur.j<5&&age>=20)d-=1;
+ if(p.o+d>st.pot&&d>0)d=Math.max(0,st.pot-p.o)+(Math.random()<.2?1:0);
+ return d;
+}
+function starSeasonEnd(rep){
+ const st=ST(),p=SP(),age=sAge(),c=st.cur,avg=avgR(c);
+ const d=starGrowth(p,age,avg);const o0=p.o;p.o=clamp(p.o+d,40,99);revalue(p);
+ // jogadores só de seleção também mudam um pouco
+ C.NX.forEach(x=>{x.o=clamp(x.o+Math.round(rnd(-1.4,1.4)-.2*(x.o-x.o0)),55,97)});
+ // títulos da temporada por clube / seleção
+ const tw={};const add=(ci,v)=>{if(ci!=null)tw[ci]=(tw[ci]||0)+v};
+ LGORD.forEach(k=>{add(C.comps.L[k].champ,3);add(C.comps.CU[k].champ,1.5)});add(C.comps.UCL.champ,6);add(C.comps.LIB.champ,3);if(C.comps.MUN)add(C.comps.MUN.champ,2);
+ const ntw={};Object.values(st.ntRes||{}).forEach(r=>{const v={WC:6,CA:3,EU:4}[r.t];(r.sq[r.champ]||[]).forEach(pid=>ntw[pid]=(ntw[pid]||0)+v);if(r.called&&r.champ===st.nat)ntw[p.i]=(ntw[p.i]||0)+v});
+ const score=x=>x.o+(x.ga||0)*.35+(x.as||0)*.2+(tw[x.c]||0)+(ntw[x.i]||0)+(x.star?(avg-6.8)*3:0);
+ const ranked=C.P.filter(x=>x.c>=0&&(x.ap>=10||x.star)).map(x=>({x,s:score(x)})).sort((a,b)=>b.s-a.s);
+ const top=ranked.slice(0,10).map(r=>({n:r.x.n,c:CL(r.x.c).club,s:Math.round(r.s*10)/10,me:!!r.x.star}));
+ const rank=ranked.findIndex(r=>r.x.star)+1;
+ const lgTop=C.P.filter(x=>x.c>=0&&CL(x.c).lg===me().lg).sort((a,b)=>b.gl-a.gl)[0];
+ const aw={s:C.season,bola:rank,top,art:lgTop&&lgTop.star?LG[me().lg].n:null};
+ if(rank===1){addTroph('Bola de Ouro');pushNews(`🏅 ${esc(p.n)} ganhou a Bola de Ouro!`)}
+ if(aw.art){addTroph('Artilheiro da '+aw.art)}
+ st.awards.push(aw);
+ const tro=C.troph.filter(t=>t.s===C.season).map(t=>t.n);
+ st.hist.push({s:C.season,age,club:me().club,o:p.o,d:p.o-o0,j:c.j,g:c.g,a:c.a,avg,tro});
+ st.tot.j+=c.j;st.tot.g+=c.g;st.tot.a+=c.a;
+ st.earn=r2(st.earn+p.w);
+ // contrato / empréstimo / aposentadoria
+ st.need=null;
+ if(p.ln){st.need='loan'}
+ else if(p.ct<=0){st.need='free';st.offers=sGenOffers({force:true,end:true})}
+ st.canRetire=age>=37;st.mustRetire=age>=39;
+ rep.star={age,o0,o:p.o,d:p.o-o0,j:c.j,g:c.g,a:c.a,avg,rank,top:top.slice(0,5),tro};
+}
+
+/* ---------- propostas ---------- */
+function sGenOffers(o={}){
+ const st=ST(),p=SP(),cur=me(),age=sAge(),c=st.cur||{j:0},avg=avgR(c)||6.5,out=[];
+ let k=avg>=7.2?ri(2,3):avg>=6.6?ri(1,2):ri(0,1);if(st.want)k++;if(o.force)k=Math.max(k,2);
+ let cands=C.clubs.filter(x=>x.lg&&x.i!==C.me&&x.pw>=p.o-5&&x.pw<=p.o+4);
+ if(cands.length<3&&o.force)cands=C.clubs.filter(x=>x.lg&&x.i!==C.me).sort((a,b)=>Math.abs(a.pw-p.o)-Math.abs(b.pw-p.o)).slice(0,8);
+ cands=cands.sort((a,b)=>b.pr-a.pr).slice(0,10);shuffle(cands).slice(0,k).forEach(cl=>{
+  const fee=(o.end||p.ct<=0)?0:r1(p.v*rnd(1,1.35));out.push({type:'buy',club:cl.i,fee,w:r2(baseWage(p.o,cl.i)*rnd(1.1,1.5)),y:ri(3,5)})});
+ if(age<=22&&!o.end&&c.j<12&&!p.ln){const lc=C.clubs.filter(x=>x.lg&&x.i!==C.me&&x.pw<=p.o+5&&x.pw>=p.o-6);if(lc.length)out.push({type:'loan',club:pick(lc).i,fee:0,w:p.w,y:1})}
+ if(p.ct<=1&&!p.ln&&(cur.pw-p.o<=8||age<=20))out.push({type:'renew',club:C.me,fee:0,w:r2(Math.max(p.w*1.2,baseWage(p.o,C.me))),y:ri(2,4)});
+ return out;
+}
+function starWindow(n){const st=ST();st.offers=(C.season===1&&n===1)?[]:sGenOffers({});st.want=false}
+function sAccept(i){
+ const st=ST(),p=SP(),o=st.offers[i];if(!o)return;
+ if(o.type==='renew'){p.w=o.w;p.ct=o.y;pushNews(`🖊️ ${esc(p.n)} renovou com o ${esc(me().club)} por ${o.y} temporadas.`)}
+ else if(o.type==='loan'){const from=p.c,oct=p.ct;doTransfer(p,o.club,0,p.w,1,'','loan');p.ln={from,type:'emp',ct:oct};C.me=o.club}
+ else{doTransfer(p,o.club,o.fee,o.w,o.y,'');p.ln=null;C.me=o.club}
+ me().man=null;st.offers=[];if(st.need==='free')st.need=null;calcPower();calcPrestige();cSave();
+}
+
+/* ---------- novo jogo ---------- */
+function sNew(cfg,ci){
+ const d=cBuild();C={ver:1,mode:'star',me:ci,season:1,clubs:d.clubs,P:d.P,news:[],hist:[],troph:[],recs:BASE_RECS.map(r=>({n:r[0],f:r[1],t:r[2],fee:r[3],y:r[4]})),brRec:{...BR_REC},winIdx:0,careerFin:[]};
+ C.clubs.forEach(c=>fillSquad(c.i));C.P.forEach(p=>{revalue(p);p.w=r2(baseWage(p.o,p.c)*rnd(.85,1.2))});calcPower();C.clubs.forEach(c=>{c.money=fairMoney(c)});
+ ntBuild();
+ const o=56+(cfg.age-15)*2+(cfg.avg>=7.3?2:0);
+ const p={i:C.P.length,n:cfg.name,s:shortName(cfg.name),ps:[cfg.pos],o,c:ci,v:0,w:0,ct:3,vf:1,b:0,gl:0,ga:0,ap:0,as:0,lk:0,ln:null,pre:null,lp:0,d:0,star:1,nat:cfg.nat};
+ revalue(p);p.w=r2(Math.max(.02,baseWage(o,ci)));C.P.push(p);
+ C.st={pid:p.i,nat:cfg.nat,fortes:cfg.fortes,look:cfg.look,num:cfg.num,age0:cfg.age,pot:clamp(ri(86,94)+(cfg.avg>=7.3?2:0),80,97),trials:cfg.trials,
+  hist:[],awards:[],tot:{j:0,g:0,a:0},nt:{caps:0,g:0,a:0,tour:[]},earn:0,offers:[],first:me().club};
+ seasonStart(true);
+ pushNews(`✍️ ${esc(p.n)}, ${cfg.age} anos, assinou com a base do ${esc(me().club)}.`);
+}
+function sLoad(){try{const s=localStorage.getItem(STAR_KEY);if(!s)return null;const c=JSON.parse(s);return c&&c.mode==='star'?c:null}catch(e){return null}}
+function sHasSave(){try{return!!localStorage.getItem(STAR_KEY)}catch(e){return false}}
+
+/* ======================= TELAS ======================= */
+let SS={name:'',nat:'BRA',pos:'CA',fortes:['fin','vel'],age:16,look:{skin:1,hs:0,hc:0},num:9,trials:[],offers:null};
+let STAB='home';
+function sHead(){
+ const st=ST(),p=SP(),c=me();
+ return `<header class="top ctop"><button class="btn sm cm" data-act="cMenu" aria-label="Menu principal">☰</button><div class="row grow" style="gap:8px;min-width:0">${myAvatar(40)}<div style="min-width:0"><b style="font:800 17px var(--fd);display:block" class="ell">${esc(p.n)}</b><small class="mut">${crest(c,1)} ${esc(c.club)}</small></div></div><span class="tag">${sAge()} anos</span><span class="tag" title="Overall">${p.o}</span></header>`;
+}
+function sNav(){const t=[['home','🏠','Início'],['player','👟','Jogador'],['tab','📊','Tabelas'],['mkt','📨','Propostas'],['car','🏆','Carreira']];
+ return `<nav class="cnav" aria-label="Seções do Rumo ao Estrelato">${t.map(([k,i,l])=>`<button class="${STAB===k?'sel':''}" ${STAB===k?'aria-current="page"':''} data-act="sTab" data-v="${k}"><span aria-hidden="true">${i}</span>${l}${k==='mkt'&&ST().offers.length?'<i class="dotn"></i>':''}</button>`).join('')}</nav>`}
+function sRender(tab){
+ if(tab)STAB=tab;
+ if(C.phase==='end')return sEndScreen();if(C.phase==='retired')return sRetired();
+ if(STAB==='nt')return sNTScreen();
+ if(STAB==='mkt'&&C.win&&C.win.open&&!ST().offers.length){closeWindow();flashC('A janela fechou sem propostas para você.');STAB='home';return goHome()}
+ const body={home:sHomeHTML,player:sPlayerHTML,tab:cTabHTML,mkt:sMktHTML,car:sCarHTML}[STAB]();
+ app.innerHTML=sHead()+`<main class="wrap cwrap"><h1 class="somente-leitor">${esc(SP().n)}</h1>${body}</main>`+sNav()+`<div id="modal"></div>`;window.scrollTo(0,0);
+}
+function sStatus(){
+ const p=SP(),xi=xiOf(C.me);if(xi.includes(p.i))return['Titular','ok'];
+ const lu=lineupC(C.me),grp=GOF[p.ps[0]],same=lu.filter(s=>s.g===grp);const worst=same.length?Math.min(...same.map(s=>s.eff)):0;
+ return [`Reserva · o titular mais fraco da sua posição tem ${worst}`,'warn'];
+}
+function sLine(r){return `<div class="match mine"><span>${tnc(r.h)}</span><b>${r.s}</b><span style="justify-content:flex-end">${esc(CL(r.a).club)}${crest(CL(r.a),1)}</span></div><div class="mut small" style="margin:-4px 0 6px">${r.t} · ${r.mins<90?`entrou e jogou ${r.mins}'`:'90 minutos'} · ${r.g?`⚽ ${r.g} `:''}${r.a?`🅰️ ${r.a} `:''}nota <b class="${r.r>=7.5?'ok':r.r<6?'warn':''}">${r.r}</b></div>`}
+function sHomeHTML(){
+ const ev=curEv(),st=ST(),p=SP(),c=st.cur;let main='';
+ if(C.win&&C.win.open)main=`<div class="card"><h2>🔓 Janela de transferências</h2><p>Você tem <b>${st.offers.length}</b> proposta(s).</p><div class="grid2"><button class="btn ac block" data-act="sTab" data-v="mkt">Ver propostas</button><button class="btn block" data-act="sCloseWin">Ficar e seguir ▶</button></div></div>`;
+ else if(ev.k==='win')main=`<div class="card"><h2>${evTitle(ev)}</h2><p class="mut">Vamos ver se algum clube quer você.</p><button class="btn ac block" data-act="cAdv">Abrir janela ▶</button></div>`;
+ else if(ev.k==='nt')main=`<div class="card"><h2>${NATS[st.nat][1]} ${NTN[ev.t]}</h2><p class="mut">${(ev.t==='WC'||(ev.t==='CA'?NT_CA:NT_EU).includes(st.nat))?'A convocação vai sair. Será que você está na lista?':'Sua seleção não disputa este torneio; acompanhe o resultado.'}</p><button class="btn ac block" data-act="cAdv">Ver ${NTN[ev.t]} ▶</button></div>`;
+ else if(ev.k==='end')main=`<div class="card"><h2>🏁 Fim da temporada ${C.season}</h2><button class="btn ac block" data-act="cAdv">Ver balanço ▶</button></div>`;
+ else{const D=prepDay(),f=myFx(D.F),[stt,cls]=sStatus();
+  main=`<div class="card"><h2>${evTitle(ev)}</h2>${f?`<div class="vs"><div>${crest(CL(f.h))}<b>${esc(CL(f.h).club)}</b></div><span>x</span><div>${crest(CL(f.a))}<b>${esc(CL(f.a).club)}</b></div></div>`:''}
+  <p class="${cls}" style="text-align:center;margin:0 0 10px">${stt}</p>
+  <div class="grid2"><button class="btn ac block" data-act="cQuick">⏩ Simular jogo</button><button class="btn block" data-act="sMany">⏭ Até a próxima parada</button></div></div>`}
+ return `${main}
+ <div class="grid2 stats" style="margin-top:12px"><div class="card mini"><small>Temporada ${C.season}</small><b>${c.j} jogos</b><span>${c.g} gols · ${c.a} assist.</span></div><div class="card mini"><small>Nota média</small><b>${c.j?avgR(c).toFixed(2):'—'}</b><span>${c.bench} vezes sem entrar</span></div></div>
+ ${st.recent.length?`<div class="card" style="margin-top:12px"><b>Seus últimos jogos</b>${st.recent.slice(0,6).map(sLine).join('')}</div>`:''}
+ <div class="card" style="margin-top:12px"><b>Notícias</b><div class="news">${C.news.slice(0,12).map(n=>`<div>${n.t}</div>`).join('')}</div></div>`;
+}
+function sPlayerHTML(){
+ const st=ST(),p=SP(),c=st.cur;const cm=Object.entries(c.comps);
+ return `<div class="card" style="text-align:center">${myAvatar(120)}<h2 style="margin:6px 0 0">${esc(p.n)}</h2><p class="mut" style="margin:2px 0">${natN(st.nat)} · ${POSN[p.ps[0]]} · camisa ${st.num}</p><div class="bigov">${p.o}</div>
+ <p class="small">Pontos fortes: ${st.fortes.map(f=>`<span class="bdg">${FORTES[f]}</span>`).join(' ')}</p></div>
+ <div class="card" style="margin-top:12px"><div class="kv"><span>Clube</span><b>${esc(me().club)}${p.ln?' (emprestado)':''}</b><span>Idade</span><b>${sAge()} anos</b><span>Valor de mercado</span><b>${M(p.v)}</b><span>Salário</span><b>${M(p.w)}/ano</b><span>Contrato</span><b>${p.ln?'empréstimo até o fim da temporada':p.ct<=1?'termina nesta temporada':p.ct+' temporadas'}</b><span>Ganhos na carreira</span><b>${M(st.earn)}</b></div></div>
+ <div class="card" style="margin-top:12px"><b>Temporada ${C.season}</b>${cm.length?`<table><tr><th class="l">Competição</th><th>J</th><th>G</th><th>A</th></tr>${cm.map(([k,v])=>`<tr><td class="l">${esc(k)}</td><td>${v.j}</td><td>${v.g}</td><td>${v.a}</td></tr>`).join('')}<tr class="me"><td class="l">Total</td><td>${c.j}</td><td>${c.g}</td><td>${c.a}</td></tr></table>`:'<p class="mut">Ainda não jogou nesta temporada.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Carreira</b><div class="kv"><span>Jogos por clubes</span><b>${st.tot.j+c.j}</b><span>Gols</span><b>${st.tot.g+c.g}</b><span>Assistências</span><b>${st.tot.a+c.a}</b><span>Seleção ${NATS[st.nat][1]}</span><b>${st.nt.caps} jogos · ${st.nt.g} gols</b></div></div>`;
+}
+function sMktHTML(){
+ const st=ST(),p=SP(),w=C.win&&C.win.open;
+ const lab={buy:'Contratação',loan:'Empréstimo (1 temporada)',renew:'Renovação'};
+ return `<div class="card"><h2>${w?'🔓 Janela aberta':'🔒 Janela fechada'}</h2><p class="mut small" style="margin:0">${w?'Escolha uma proposta ou fique no clube.':'As propostas chegam nas janelas: pré-temporada e meio da temporada.'}</p>
+ ${w?`<button class="btn block" data-act="sCloseWin" style="margin-top:10px">Ficar no ${esc(me().club)} e seguir ▶</button>`:''}</div>
+ ${st.offers.length?`<div class="card" style="margin-top:12px"><b>Propostas</b>${st.offers.map((o,i)=>`<div class="offer"><div>${crest(CL(o.club),1)} <b>${esc(CL(o.club).club)}</b> · ${lab[o.type]}<br><span class="mut small">Força do time ${CL(o.club).pw} · ${flag(CL(o.club).ctry)} ${CL(o.club).lg?LG[CL(o.club).lg].n:''}<br>Salário ${M(o.w)}/ano · ${o.y} temporada(s)${o.fee?` · o clube paga ${M(o.fee)}`:''}</span></div><div class="seg"><button data-act="sAcc" data-v="${i}">Aceitar</button><button data-act="sRej" data-v="${i}">Recusar</button></div></div>`).join('')}</div>`:''}
+ <div class="card" style="margin-top:12px"><b>Quer sair?</b><p class="mut small">Peça ao seu empresário para procurar clubes. Na próxima janela chegam mais propostas.</p><button class="btn block" data-act="sWant">${st.want?'✅ Empresário procurando clube':'Pedir transferência'}</button></div>`;
+}
+function sCarHTML(){
+ const st=ST(),by={};C.troph.forEach(t=>(by[t.n]=by[t.n]||[]).push(t.s));
+ return `<div class="card"><b>Títulos</b>${C.troph.length?`<div class="troph">${Object.entries(by).map(([n,s])=>`<div>${TROPHY}<b>${s.length}x ${esc(n)}</b><small>Temp. ${s.join(', ')}</small></div>`).join('')}</div>`:'<p class="mut">Nenhum título ainda.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Temporada a temporada</b>${st.hist.length?`<table><tr><th class="l">T</th><th class="l">Clube</th><th>Ovr</th><th>J</th><th>G</th><th>A</th><th>Nota</th></tr>${st.hist.map(h=>`<tr><td class="l">${h.s} (${h.age})</td><td class="l ell">${esc(h.club)}</td><td>${h.o}<small class="${h.d>0?'ok':h.d<0?'warn':''}"> ${h.d>0?'+':''}${h.d}</small></td><td>${h.j}</td><td>${h.g}</td><td>${h.a}</td><td>${h.avg?h.avg.toFixed(1):'—'}</td></tr>`).join('')}</table>`:'<p class="mut">A primeira temporada ainda está em andamento.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Bola de Ouro</b>${st.awards.length?`<table>${st.awards.map(a=>`<tr><td class="l">T${a.s}</td><td class="l">${a.bola===1?'🏅 Vencedor':a.bola&&a.bola<=10?a.bola+'º lugar':'fora do top 10'}</td><td class="l small">${a.top[0]?esc(a.top[0].n):''}</td></tr>`).join('')}</table>`:'<p class="mut">Sai no fim de cada temporada.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Seleção ${natN(st.nat)}</b><p>${st.nt.caps} jogos · ${st.nt.g} gols · ${st.nt.a} assistências</p>${st.nt.tour.length?`<table>${st.nt.tour.map(t=>`<tr><td class="l">T${t.s}</td><td class="l">${NTN[t.t]}</td><td class="l">${t.pos}</td><td>${t.j}j ${t.g}g</td></tr>`).join('')}</table>`:'<p class="mut">Ainda não foi convocado para um torneio.</p>'}</div>
+ <div class="card" style="margin-top:12px"><button class="btn block" data-act="menu">Voltar ao menu principal</button><button class="btn block" data-act="sAbandon" style="margin-top:8px;border-color:#7a2b2b">Apagar esta carreira</button></div>`;
+}
+function sNTScreen(){
+ const st=ST(),r=(st.ntRes||{})[st.ntShow];if(!r){STAB='home';return sRender()}
+ const nm=k=>`${NATS[k][1]} ${NATS[k][0]}`;
+ const body=`<div class="card" style="text-align:center"><h1 style="font-size:32px">${NTN[r.t]}</h1><p class="champ">🏆 ${nm(r.champ)}</p><p class="mut">Vice: ${nm(r.vice)}</p>
+ ${r.mine?(r.called?`<p class="ok"><b>Você foi convocado!</b> ${NATS[st.nat][1]} terminou como: <b>${r.pos}</b></p>`:`<p class="warn">Você não foi convocado desta vez. ${NATS[st.nat][1]} terminou como: ${r.pos}</p>`):`<p class="mut">Sua seleção não disputa este torneio.</p>`}</div>
+ ${r.matches.length?`<div class="card" style="margin-top:12px"><b>Seus jogos</b>${r.matches.map(x=>`<div class="match mine"><span>${nm(st.nat)}</span><b>${x.s}</b><span style="justify-content:flex-end">${nm(x.opp)}</span></div><div class="mut small" style="margin:-4px 0 6px">${x.mins<90?`entrou e jogou ${x.mins}'`:'90 minutos'} · ${x.g?`⚽ ${x.g} `:''}${x.a?`🅰️ ${x.a} `:''}nota <b>${x.r}</b></div>`).join('')}</div>`:''}
+ <div class="card" style="margin-top:12px"><b>Mata-mata</b>${r.KO.map(k=>`<h3>${k.nm}</h3>${k.ties.map(t=>`<div class="tie ${t.a===st.nat||t.b===st.nat?'mine':''}"><span class="${t.w===t.a?'w':''}">${nm(t.a)}</span><b>${t.s}</b><span class="${t.w===t.b?'w':''}" style="text-align:right">${nm(t.b)}</span></div>`).join('')}`).join('')}</div>
+ <div class="card" style="margin-top:12px"><b>Grupos</b>${r.G.map(g=>`<h3>${g.nm}</h3><table><tr><th class="l">Seleção</th><th>P</th><th>J</th><th>SG</th></tr>${g.rank.map(x=>`<tr class="${x.k===st.nat?'me':''}"><td class="l">${nm(x.k)}</td><td><b>${x.P}</b></td><td>${x.J}</td><td>${x.GP-x.GC}</td></tr>`).join('')}</table>`).join('')}</div>
+ <button class="btn ac block" data-act="sNTok" style="margin:14px 0 30px">Continuar ▶</button>`;
+ app.innerHTML=sHead()+`<main class="wrap cwrap">${body}</main>`;window.scrollTo(0,0);
+}
+function sEndScreen(){
+ const r=C.lastRep,s=r.star,st=ST(),c=me();
+ const lab={buy:'Contratação',loan:'Empréstimo',renew:'Renovação'};
+ let contract='';
+ if(st.need==='loan')contract=`<p>O empréstimo acabou: você volta para o <b>${esc(CL(SP().ln.from).club)}</b>.</p>`;
+ if(st.need==='free')contract=`<p class="warn"><b>Seu contrato acabou.</b> Escolha seu próximo clube:</p>${st.offers.map((o,i)=>`<div class="offer"><div>${crest(CL(o.club),1)} <b>${esc(CL(o.club).club)}</b> · ${lab[o.type]}<br><span class="mut small">Força ${CL(o.club).pw} · ${M(o.w)}/ano · ${o.y} temporadas</span></div><div class="seg"><button data-act="sEndAcc" data-v="${i}">Assinar</button></div></div>`).join('')}`;
+ app.innerHTML=sHead()+`<main class="wrap cwrap"><div class="card" style="text-align:center">${myAvatar(96)}<h1 style="font-size:34px">Fim da temporada ${r.s}</h1>
+ <p style="font-size:18px">Overall <b>${s.o0} → ${s.o}</b> <span class="${s.d>0?'ok':s.d<0?'warn':''}">(${s.d>0?'+':''}${s.d})</span> · ${s.age} anos</p>
+ <p>${s.j} jogos · ${s.g} gols · ${s.a} assistências · nota média ${s.avg?s.avg.toFixed(2):'—'}</p>${s.tro.length?`<p class="champ">🏆 ${s.tro.map(esc).join(', ')}</p>`:''}</div>
+ <div class="card" style="margin-top:12px"><b>Bola de Ouro</b><table>${s.top.map((t,i)=>`<tr class="${t.me?'me':''}"><td class="l">${i+1}º</td><td class="l">${esc(t.n)}</td><td class="l small">${esc(t.c)}</td></tr>`).join('')}</table><p class="mut small">Você ficou em ${s.rank?s.rank+'º':'—'}.</p></div>
+ <div class="card" style="margin-top:12px"><b>Campeões</b><table>${Object.entries(r.champs).filter(([,v])=>v!=null).map(([k,v])=>`<tr class="${v===C.me?'me':''}"><td class="l">${k}</td><td class="l"><span class="row">${crest(CL(v),1)}${esc(CL(v).club)}</span></td></tr>`).join('')}</table></div>
+ ${contract?`<div class="card" style="margin-top:12px">${contract}</div>`:''}
+ ${st.mustRetire?`<div class="card" style="margin-top:12px"><p>Aos ${s.age} anos, chegou a hora de pendurar as chuteiras.</p></div><button class="btn ac block" data-act="sRetire" style="margin:16px 0 30px">Encerrar a carreira ▶</button>`:
+ `${st.canRetire?`<button class="btn block" data-act="sRetire" style="margin-top:16px">Aposentar agora</button>`:''}<button class="btn ac block" data-act="sNext" style="margin:12px 0 30px" ${st.need==='free'?'disabled':''}>Começar temporada ${C.season+1} ▶</button>`}</main>`;
+ window.scrollTo(0,0);
+}
+function sRetired(){
+ const st=ST(),p=SP(),by={};C.troph.forEach(t=>(by[t.n]=by[t.n]||0,by[t.n]++));
+ const bolas=st.awards.filter(a=>a.bola===1).length;
+ app.innerHTML=`<header class="top"><div class="logo">${LOGO}</div><span class="tag">Fim de carreira</span></header><main class="wrap"><div class="card" style="text-align:center">${myAvatar(130)}<h1>${esc(p.n)}</h1><p class="mut">${natN(st.nat)} · ${POSN[p.ps[0]]} · aposentado aos ${sAge()} anos</p>
+ <div class="kv"><span>Jogos por clubes</span><b>${st.tot.j}</b><span>Gols</span><b>${st.tot.g}</b><span>Assistências</span><b>${st.tot.a}</b><span>Seleção</span><b>${st.nt.caps} jogos · ${st.nt.g} gols</b><span>Bolas de Ouro</span><b>${bolas}</b><span>Overall máximo</span><b>${Math.max(...st.hist.map(h=>h.o))}</b><span>Ganhos</span><b>${M(st.earn)}</b></div>
+ ${Object.entries(by).map(([n,k])=>`<div>🏆 ${k}x ${esc(n)}</div>`).join('')||'<p class="mut">Sem títulos.</p>'}</div>
+ <div class="card" style="margin-top:12px"><b>Clubes</b><p>${[...new Set(st.hist.map(h=>h.club))].map(esc).join(' → ')}</p></div>
+ <div class="grid2" style="margin:16px 0 30px"><button class="btn ac block" data-act="sNewSetup">Nova carreira</button><button class="btn block" data-act="menu">Menu principal</button></div></main>${FOOT}`;
+}
+
+/* ----- criação / peneira ----- */
+function renderSSetup(){
+ const has=sHasSave();const L=SS.look;const prev=avatar(L,'#191970','#ffffff',SS.num||9,110);
+ app.innerHTML=`<header class="top"><div class="logo">${LOGO}</div><span class="tag">Rumo ao Estrelato</span><span class="grow"></span><button class="btn sm" data-act="menu">← Menu</button></header><main class="wrap">
+ <h1>Rumo ao <em style="font-style:normal;color:var(--ac)">Estrelato</em></h1><p class="mut">Crie um jogador, passe na peneira e construa a carreira até se aposentar, entre os 37 e os 39 anos.</p>
+ ${has?`<div class="card" style="margin-bottom:14px"><b>Você tem uma carreira salva.</b><div class="grid2" style="margin-top:8px"><button class="btn ac block" data-act="sContinue">Continuar carreira</button><button class="btn block" data-act="sAbandon">Apagar e começar outra</button></div></div>`:''}
+ <div class="card" style="text-align:center">${prev}</div>
+ <h3><label for="snm">Nome do jogador</label></h3><input class="input" id="snm" maxlength="24" placeholder="Nome e sobrenome" value="${esc(SS.name)}" aria-describedby="snm-ajuda"><p class="mut small" id="snm-ajuda" style="margin:6px 0 0">Fica só neste navegador. <button class="lnk" data-act="page" data-v="privacidade">Política de Privacidade</button></p>
+ <h3><label for="snat">País (seleção)</label></h3><select class="input" id="snat">${Object.entries(NATS).map(([k,[n,f]])=>`<option value="${k}" ${SS.nat===k?'selected':''}>${f} ${n}</option>`).join('')}</select>
+ <h3><label for="spos">Posição</label></h3><select class="input" id="spos">${Object.entries(POSN).map(([k,n])=>`<option value="${k}" ${SS.pos===k?'selected':''}>${n}</option>`).join('')}</select>
+ <h3>Pontos fortes (escolha 2)</h3><div class="chips" style="flex-wrap:wrap">${Object.entries(FORTES).map(([k,n])=>`<button class="${SS.fortes.includes(k)?'sel':''}" data-act="sForte" data-v="${k}" aria-pressed="${SS.fortes.includes(k)}">${n}</button>`).join('')}</div>
+ <h3>Idade inicial</h3><div class="seg">${[15,16,17].map(a=>`<button class="${SS.age===a?'sel':''}" data-act="sAge" data-v="${a}">${a} anos</button>`).join('')}</div>
+ <h3>Tom de pele</h3><div class="row" style="gap:8px;flex-wrap:wrap">${SKIN.map((c,i)=>`<button class="sw ${L.skin===i?'sel':''}" style="background:${c}" data-act="sLook" data-k="skin" data-v="${i}" aria-label="Tom de pele ${i+1}"></button>`).join('')}</div>
+ <h3>Cabelo</h3><div class="chips" style="flex-wrap:wrap">${HAIRS.map((h,i)=>`<button class="${L.hs===i?'sel':''}" data-act="sLook" data-k="hs" data-v="${i}">${h}</button>`).join('')}</div>
+ <h3>Cor do cabelo</h3><div class="row" style="gap:8px;flex-wrap:wrap">${HAIRC.map((c,i)=>`<button class="sw ${L.hc===i?'sel':''}" style="background:${c}" data-act="sLook" data-k="hc" data-v="${i}" aria-label="Cor de cabelo ${i+1}"></button>`).join('')}</div>
+ <h3><label for="snum">Número da camisa</label></h3><input class="input" id="snum" type="number" min="1" max="99" value="${SS.num}">
+ <button class="btn ac block" data-act="sTrials" style="margin:18px 0 30px" ${SS.name.trim()&&SS.fortes.length===2?'':'disabled'}>Ir para a peneira ▶</button></main>${FOOT}`;
+}
+function trialText(r){return r>=7.8?'Atuação de gala! Os olheiros anotaram seu nome.':r>=7?'Bom jogo, chamou atenção.':r>=6.3?'Jogo correto, sem brilhar.':'Dia difícil, nervosismo atrapalhou.'}
+function renderTrials(){
+ const t=SS.trials,done=t.length>=3,avg=t.length?t.reduce((a,b)=>a+b,0)/t.length:0;
+ let offers='';
+ if(done){if(!SS.offers){const cl=C0clubs().filter(c=>c.lg);const home=['BRA','ING','ESP','ITA','ALE','FRA','POR'].includes(SS.nat)?cl.filter(c=>c.lg===SS.nat):cl;const srt=[...home].sort((a,b)=>b.pw-a.pw);const n=srt.length;
+   const tier=avg>=7.3?srt.slice(0,Math.ceil(n*.4)):avg>=6.7?srt.slice(Math.floor(n*.25),Math.ceil(n*.75)):srt.slice(Math.floor(n*.5));SS.offers=shuffle([...tier]).slice(0,3).map(c=>c.i)}
+  offers=`<div class="card" style="margin-top:12px"><b>Propostas para a base</b><p class="mut small">Média nas avaliações: ${avg.toFixed(2)}. Escolha onde começar:</p>${SS.offers.map(ci=>{const c=C0clubs()[ci];return `<div class="offer"><div>${crest(c,1)} <b>${esc(c.club)}</b><br><span class="mut small">${flag(c.ctry)} ${LG[c.lg].n} · força do time ${c.pw}</span></div><div class="seg"><button data-act="sSign" data-v="${ci}">Assinar</button></div></div>`}).join('')}</div>`}
+ app.innerHTML=`<header class="top"><div class="logo">${LOGO}</div><span class="tag">Peneira</span><span class="grow"></span><button class="btn sm" data-act="goEstrelato">← Voltar</button></header><main class="wrap">
+ <div class="card" style="text-align:center">${avatar(SS.look,'#191970','#ffffff',SS.num,100)}<h1 style="font-size:30px">${esc(SS.name)}</h1><p class="mut">${natN(SS.nat)} · ${POSN[SS.pos]} · ${SS.age} anos</p></div>
+ <div class="card" style="margin-top:12px"><b>Avaliações dos olheiros</b>${[0,1,2].map(i=>`<div class="match"><span>Avaliação ${i+1}</span><b>${t[i]!=null?'nota '+t[i]:'—'}</b><span class="mut small">${t[i]!=null?trialText(t[i]):''}</span></div>`).join('')}
+ ${!done?`<button class="btn ac block" data-act="sTrial" style="margin-top:10px">Jogar avaliação ${t.length+1} ▶</button>`:''}</div>${offers}</main>`;
+}
+
+/* ----- ações ----- */
+Object.assign(ACT,{
+ goEstrelato(){C0clubs();SS.trials=[];SS.offers=null;renderSSetup()},
+ sContinue(){C=sLoad();XC.clear();PEND=null;if(!C){renderSSetup();return}if(C.phase)sRender();else{STAB='home';goHome()}},
+ sAbandon(){modal(`<h2>Apagar a carreira?</h2><p>A carreira salva do Rumo ao Estrelato será apagada.</p><button class="btn block" data-act="sAbandonYes" style="border-color:#c0392b">Sim, apagar</button>`)},
+ sAbandonYes(){try{localStorage.removeItem(STAR_KEY)}catch(e){}C=null;PEND=null;closeModal();renderSSetup()},
+ sNewSetup(){try{localStorage.removeItem(STAR_KEY)}catch(e){}C=null;SS.trials=[];SS.offers=null;renderSSetup()},
+ sForte(b){const k=b.dataset.v,f=SS.fortes;if(f.includes(k))SS.fortes=f.filter(x=>x!==k);else{if(f.length>=2)f.shift();f.push(k)}renderSSetup()},
+ sAge(b){SS.age=+b.dataset.v;renderSSetup()},
+ sLook(b){SS.look[b.dataset.k]=+b.dataset.v;renderSSetup()},
+ sTrials(){if(!SS.name.trim())return;SS.trials=[];SS.offers=null;renderTrials()},
+ sTrial(){const bonus=SS.fortes.length?.1:0;const base=6.1+(SS.age-15)*.2;SS.trials.push(Math.round(clamp(base+bonus+rnd(-.9,1.6),4.5,9.6)*10)/10);renderTrials()},
+ sSign(b){const ci=+b.dataset.v;const avg=SS.trials.reduce((a,x)=>a+x,0)/3;
+  app.innerHTML=`<main class="wrap"><div class="card" style="text-align:center;margin-top:40px"><h2>Montando o mundo do futebol…</h2><p class="mut">Clubes, elencos e seleções.</p></div></main>`;
+  setTimeout(()=>{sNew({name:SS.name.trim(),nat:SS.nat,pos:SS.pos,fortes:[...SS.fortes],look:{...SS.look},num:clamp(+SS.num||9,1,99),age:SS.age,avg,trials:[...SS.trials]},ci);STAB='home';cSave();goHome()},30)},
+ sTab(b){STAB=b.dataset.v;sRender()},
+ sMany(){let g=0;while(g++<90){const ev=curEv();if(!ev||ev.k==='win'||ev.k==='end'||ev.k==='nt'||(C.win&&C.win.open))break;prepDay();simOthers(false);finishDay()}goHome()},
+ sCloseWin(){closeWindow();ST().offers=[];goHome()},
+ sAcc(b){PEND=null;sAccept(+b.dataset.v);if(C.win&&C.win.open)closeWindow();flashC('Proposta aceita!');STAB='home';goHome()},
+ sRej(b){ST().offers.splice(+b.dataset.v,1);cSave();sRender()},
+ sWant(){ST().want=!ST().want;cSave();sRender()},
+ sNTok(){ST().ntShow=null;STAB='home';goHome()},
+ sEndAcc(b){sAccept(+b.dataset.v);sEndScreen()},
+ sNext(){const st=ST(),p=SP();if(st.need==='free')return;if(st.need==='loan'&&p.ln){const from=p.ln.from;const oct=p.ln.ct||2;p.c=from;p.ln=null;C.me=from;p.ct=Math.max(1,oct-1);CL(from).ver++;pushNews(`↩️ ${esc(p.n)} voltou para o ${esc(CL(from).club)}.`)}
+  st.need=null;st.offers=[];nextSeason({});},
+ sRetire(){C.phase='retired';pushNews(`👋 ${esc(SP().n)} se aposentou.`);cSave();sRender()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='snm'){SS.name=e.target.value;const b=document.querySelector('[data-act=sTrials]');if(b)b.disabled=!(SS.name.trim()&&SS.fortes.length===2)}if(e.target.id==='snum')SS.num=e.target.value});
+document.addEventListener('change',e=>{if(e.target.id==='snat'){SS.nat=e.target.value}if(e.target.id==='spos'){SS.pos=e.target.value}});
 
 /* ======================================================================
    GRUPO ZART — identidade, rodapé, páginas legais, privacidade e acessibilidade
